@@ -3006,14 +3006,6 @@
     //   are protected by the MutationObserver and cannot be manipulated.
     window.addEventListener("load", () => {
 
-        // Initially the common resources are loaded.
-        // The common resources are similar to an autostart, they are used to
-        // initialize the single page application. They consist of common.js and
-        // common.css. The configuration of the routing and essential styles
-        // can/should be stored here.
-        Composer.load(Composer.MODULES + "/common.js");
-        Composer.load(Composer.MODULES + "/common.css");
-
         const _cleanup = (node) => {
             // The MutationObserver also maps the moving of nodes, which is
             // reflected by remove- and add-entries in the mutation records.

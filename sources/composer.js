@@ -1475,31 +1475,34 @@
         },
 
         /**
-         * Loads a resource (JS, CSS, HTML are supported).
-         * @param {string} resource Path to the resource
+         * Loads a resource (JS, CSS and HTML) from the application context.
+         * Resource paths are normalized as RAW locators and resolved from the
+         * application root, with or without a leading slash. An existing
+         * context prefix is not added again. Inputs are resource paths, not URLs.
+         * @param {string} resource Application-root resource path
          * @param {boolean} [strict] Flag to enforce strict loading
          * @returns {object|string|undefined} Cached exports for JavaScript,
          *     content for HTML, or undefined for CSS or unavailable resources
          * @throws {Error} In the following cases
          *     - Unsupported resource type
-         *     - HTTP status other than 200 or 404 (with strict)
+         *     - HTTP status other than 200
+         *     - Invalid RAW locator syntax
+         *     - HTTP 404 in strict mode
          */
         load(resource, strict) {
 
             resource = (resource || "").trim();
-            if (!resource.match(/\.(js|css|html)(\?.*)?$/i))
-                throw new Error("Resource not supported" + (resource ? ": " + resource : ""))
+            const locator = Locator.parse(LOCATOR_SCHEMA_RAW, `raw://${resource}`);
+            if (!/\.(js|css|html)$/i.test(locator.path))
+                throw new Error("Resource not supported" + (resource ? ": " + resource : ""));
 
-            const normalize = (path) => {
-                const anchor = document.createElement("a");
-                anchor.href = path;
-                return anchor.pathname.replace(/\/{2,}/g, "/");
-            };
+            resource = locator.uri.substring(locator.schema.length +1);
+            const context = window.location.contextPath;
+            if (context && resource.startsWith(`${context}/`))
+                resource = resource.substring(context.length);
+            resource = window.location.combine(context, resource);
 
             // JS and CSS are loaded only once
-            resource = normalize(resource);
-            if (!resource.startsWith(Composer.MODULES + "/"))
-                throw new Error("Resource not supported: " + resource);
             if (resource in _composer_resources) {
                 if (resource.match(/\.js(\?.*)?$/i))
                     return _composer_scripting_exports.get(resource);

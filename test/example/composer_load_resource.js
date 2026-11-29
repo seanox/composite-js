@@ -1,0 +1,1 @@
+expose({composerLoadContextValue: "application context"});

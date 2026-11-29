@@ -542,7 +542,7 @@
 
             // Validation requires an active composite binding.
             // Unbound elements are ignored.
-            const serial = selector.uid;
+            const serial = Object.prototype.serial.call(selector, false);
             const object = _render_meta.get(serial);
             if (!object)
                 return;
@@ -794,7 +794,7 @@
                 if (_mount_elements.has(selector))
                     return;
 
-                const object = _render_meta.get(selector.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(selector, false));
                 
                 // Objects that were not rendered should not be mounted. This
                 // can happen if new DOM elements are created during rendering
@@ -1590,7 +1590,7 @@
                         || selector.nodeName.match(PATTERN_ELEMENT_IGNORE)
                         || _render_element_ignore(selector))
                     return;
-                const object = _render_meta.get(selector.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(selector, false));
                 if (!object
                         || !object.attributes.hasOwnProperty(ATTRIBUTE_COMPOSITE))
                     return;
@@ -2106,7 +2106,7 @@
      * @returns {boolean} true if the node is contained in an ignored element
      */
     const _render_element_ignore = (node) =>
-        Boolean(node && (_render_meta.get(node.uid) === null
+        Boolean(node && (_render_meta.get(Object.prototype.serial.call(node, false)) === null
             || node.parentNode && (PATTERN_ELEMENT_IGNORE.test(node.parentNode.nodeName)
                 || _render_element_ignore(node.parentNode))));
 
@@ -3026,7 +3026,7 @@
             // but undocking is not performed without the matching
             // metadata object.
 
-            const serial = node.uid;
+            const serial = Object.prototype.serial.call(node, false);
             if (serial === undefined)
                 return;
             const object = _render_meta.get(serial);
@@ -3074,7 +3074,7 @@
                 if (_render_meta.size <= 0)
                     return;
 
-                const object = _render_meta.get(record.target.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(record.target, false));
                 
                 // Text changes are only monitored at text nodes with expression.
                 // Manipulations are corrected/restored.
@@ -3177,7 +3177,7 @@
                         || (node instanceof Node
                                 && node.nodeType === Node.TEXT_NODE)))
                     return;
-                if (_render_meta.has(node.uid))
+                if (_render_meta.has(Object.prototype.serial.call(node, false)))
                     return;
                 if (!document.body.contains(node))
                     return;

@@ -44,7 +44,7 @@
           Assert.assertEquals(0, errors.length);
           inputs.forEach(input => {
               Assert.assertTrue(input.isConnected);
-              Assert.assertTrue(window.___render_meta.has(input.uid));
+              Assert.assertTrue(window.___render_meta.has(input.serial(false)));
               Assert.assertFalse(input.hasAttribute("message"));
               Assert.assertFalse(input.hasAttribute("validate"));
               Assert.assertFalse(input.validity.customError);

@@ -172,12 +172,11 @@
     /**
      * Releases the subscriptions of a node and its children. Because the event
      * passes only the root nodes and implies the child nodes, the subtree must
-     * be resolved. The uid of the serial is read directly and not determined
-     * via serial(), because serial() assigns a new uid and so nodes without any
-     * subscription would be needlessly initialized.
+     * be resolved. Identity lookup does not initialize unknown nodes or reuse
+     * inherited identities.
      */
     const _release = (node) => {
-        const serial = node.uid;
+        const serial = Object.prototype.serial.call(node, false);
         if (serial !== undefined)
             _shadow_release(serial);
         if (node.childNodes)

@@ -513,22 +513,41 @@
     compliant(null, Object.usable = (object) =>
         object !== undefined && object !== null);
 
-    const _sequence =  {symbol:Symbol(), value:0};
+    const _sequence = {symbol:Symbol(), value:0};
 
     /**
      * Enhancement of the JavaScript API
-     * Function that returns the unique identifier (UID) of an object instance,
-     * generated lazily on first invocation and immutable thereafter. Analogous
-     * to a serial number, it provides a unique runtime identifier for the object instance.
+     * Returns the object's own runtime identifier, initialized lazily and
+     * stored as immutable, non-enumerable metadata on the object itself. The
+     * identity uses an internal symbol property, independent of application
+     * fields. Inherited identifiers are not reused.
+     * @param {boolean} [initialize=true] Whether to initialize a missing
+     *     identity
+     * @returns {number|undefined} The runtime identifier, or undefined if
+     *     missing
+     * @throws {TypeError} For invalid arguments or native property-definition
+     *     failures, including non-extensible objects
+     * @throws {RangeError} If the runtime identifier sequence is exhausted
      */
-    compliant("Object.prototype.uid");
     compliant("Object.prototype.serial");
-    compliant(null, Object.prototype.serial = function() {
-        if (this.uid === undefined)
-            Object.defineProperty(this, "uid", {
-                value: ++_sequence.value
-            });
-        return this.uid;
+    compliant(null, Object.prototype.serial = function(initialize) {
+        if (initialize !== undefined
+                && typeof initialize !== "boolean")
+            throw new TypeError("Invalid identity initialization argument");
+        if (this === null
+                || (typeof this !== "object"
+                        && typeof this !== "function"))
+            throw new TypeError("Invalid object for runtime identity");
+        const identity = Object.getOwnPropertyDescriptor(this, _sequence.symbol);
+        if (identity)
+            return identity.value;
+        if (initialize === false)
+            return undefined;
+        if (_sequence.value >= Number.MAX_SAFE_INTEGER)
+            throw new RangeError("Runtime identity sequence exhausted");
+        const serial = ++_sequence.value;
+        Object.defineProperty(this, _sequence.symbol, {value: serial});
+        return serial;
     });
 
     /**

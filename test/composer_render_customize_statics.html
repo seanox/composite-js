@@ -13,7 +13,7 @@
             conditional: "first", visible: true, reads: 0,
             get counted() {this.reads++; return this.value;}};
         const delay = () => new Promise(resolve => window.setTimeout(resolve, 0));
-        const metadata = element => window.___render_meta.get(element.uid);
+        const metadata = element => window.___render_meta.get(element.serial(false));
         const register = name => Composer.customize("[" + name + "]", Symbol());
         const fixture = id => ({
             element: document.getElementById(id),

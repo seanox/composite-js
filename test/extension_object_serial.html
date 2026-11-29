@@ -31,25 +31,176 @@
             const object = {};
             const serial = object.serial();
 
-            Assert.assertEquals(serial, object.uid);
-            Assert.assertTrue(Object.prototype.hasOwnProperty.call(object, "uid"));
+            const symbols = Object.getOwnPropertySymbols(object);
+            Assert.assertEquals(1, symbols.length);
+            Assert.assertEquals(serial, object[symbols[0]]);
+            Assert.assertEquals(0, Object.getOwnPropertyNames(object).length);
         }});
 
-        // 4. Existing UID
-        Test.create({test() {
-            const object = {uid: "custom-uid"};
+        for (const uid of [undefined, null, false, 0, 1, "custom-uid"]) {
+            Test.create({name: `Preserve an application-owned uid: ${String(uid)}`,
+                test() {
+                    const object = {uid};
+                    const serial = object.serial();
+                    Assert.assertSame(uid, object.uid);
+                    Assert.assertEquals(1, Object.getOwnPropertySymbols(object).length);
+                    const descriptor = Object.getOwnPropertyDescriptor(object, "uid");
+                    Assert.assertTrue(descriptor.writable);
+                    Assert.assertTrue(descriptor.configurable);
+                    Assert.assertTrue(descriptor.enumerable);
+                    object.uid = "changed";
+                    Assert.assertEquals(serial, object.serial());
+                    Assert.assertTrue(delete object.uid);
+                    Assert.assertEquals(serial, object.serial(false));
+                }});
+        }
 
-            Assert.assertEquals("custom-uid", object.serial());
-            Assert.assertEquals("custom-uid", object.uid);
+        Test.create({name: "Immutable application uids do not collide with runtime identity", test() {
+            const first = Object.defineProperty({}, "uid", {value: 1});
+            const second = Object.defineProperty({}, "uid", {value: 1});
+            Assert.assertNotEquals(first.serial(), second.serial());
+            Assert.assertEquals(1, first.uid);
+            Assert.assertEquals(1, second.uid);
+            const descriptor = Object.getOwnPropertyDescriptor(first, "uid");
+            Assert.assertFalse(descriptor.writable);
+            Assert.assertFalse(descriptor.configurable);
+            Assert.assertFalse(descriptor.enumerable);
+        }});
+
+        Test.create({name: "Inherited identity belongs to the prototype, not the instance", test() {
+            const prototype = {};
+            const prototypeSerial = prototype.serial();
+            const first = Object.create(prototype);
+            const second = Object.create(prototype);
+
+            Assert.assertUndefined(first.serial(false));
+            Assert.assertUndefined(second.serial(false));
+            Assert.assertNotEquals(prototypeSerial, first.serial());
+            Assert.assertNotEquals(prototypeSerial, second.serial());
+            Assert.assertNotEquals(first.serial(), second.serial());
+            Assert.assertEquals(1, Object.getOwnPropertySymbols(first).length);
+            Assert.assertFalse(Object.prototype.hasOwnProperty.call(first, "uid"));
+        }});
+
+        Test.create({name: "Inherited uid getters are not invoked", test() {
+            const prototype = {get uid() {throw new Error("Inherited getter invoked");}};
+            const object = Object.create(prototype);
+
+            Assert.assertUndefined(object.serial(false));
+            const serial = object.serial();
+            Assert.assertEquals(serial, object.serial(false));
+            Assert.assertFalse(Object.prototype.hasOwnProperty.call(object, "uid"));
+        }});
+
+        Test.create({name: "Own uid accessors are preserved without invoking them", test() {
+            const get = () => {throw new Error("Own getter invoked");};
+            const set = () => {throw new Error("Own setter invoked");};
+            const object = Object.defineProperty({}, "uid", {get, set});
+            const serial = object.serial();
+            Assert.assertEquals(serial, object.serial(false));
+            const descriptor = Object.getOwnPropertyDescriptor(object, "uid");
+            Assert.assertSame(get, descriptor.get);
+            Assert.assertSame(set, descriptor.set);
+        }});
+
+        Test.create({name: "Read existing identities without initialization", test() {
+            const object = {};
+            const ownNames = Object.getOwnPropertyNames(object);
+            const ownSymbols = Object.getOwnPropertySymbols(object);
+
+            Assert.assertUndefined(object.serial(false));
+            Assert.assertEquals(ownNames.length, Object.getOwnPropertyNames(object).length);
+            Assert.assertEquals(ownSymbols.length, Object.getOwnPropertySymbols(object).length);
+            Assert.assertUndefined(({uid: 1}).serial(false));
+            Assert.assertUndefined(({get uid() {throw new Error("Getter invoked");}}).serial(false));
+
+            const serial = object.serial(true);
+            Assert.assertEquals(serial, object.serial(false));
+            Assert.assertEquals(serial, object.serial(undefined));
+            Assert.assertTrue(Number.isSafeInteger(serial));
+            Assert.assertTrue(serial > 0);
+        }});
+
+        Test.create({name: "Identity inspection reads only the own symbol descriptor", test() {
+            const object = {};
+            const serial = object.serial();
+            const reads = [];
+            const handler = {
+                getOwnPropertyDescriptor(target, key) {
+                    reads.push(key);
+                    return Reflect.getOwnPropertyDescriptor(target, key);
+                }
+            };
+            const proxy = new Proxy(object, handler);
+            const pending = new Proxy({uid: serial}, handler);
+
+            Assert.assertEquals(serial, Object.prototype.serial.call(proxy, false));
+            Assert.assertEquals(serial, Object.prototype.serial.call(proxy));
+            Assert.assertUndefined(Object.prototype.serial.call(pending, false));
+            Assert.assertEquals(3, reads.length);
+            Assert.assertTrue(reads.every(key => typeof key === "symbol"));
+        }});
+
+        Test.create({name: "Initialization neither inspects nor defines an application uid", test() {
+            const object = {uid: "application"};
+            const proxy = new Proxy(object, {
+                getOwnPropertyDescriptor(target, key) {
+                    Assert.assertEquals("symbol", typeof key);
+                    return Reflect.getOwnPropertyDescriptor(target, key);
+                },
+                defineProperty(target, key, descriptor) {
+                    Assert.assertEquals("symbol", typeof key);
+                    return Reflect.defineProperty(target, key, descriptor);
+                }
+            });
+            const serial = Object.prototype.serial.call(proxy);
+            Assert.assertEquals(serial, object.serial(false));
+            Assert.assertEquals("application", object.uid);
+        }});
+
+        for (const argument of [null, 0, 1, "", "false", {}, []]) {
+            Test.create({name: `Reject an invalid initialization argument: ${String(argument)}`,
+                expected: TypeError, test() {
+                    ({}).serial(argument);
+                }});
+        }
+
+        for (const receiver of [undefined, null, 0, "", true, Symbol()]) {
+            Test.create({name: `Reject a primitive receiver: ${String(receiver)}`,
+                expected: TypeError, test() {
+                    Object.prototype.serial.call(receiver);
+                }});
+        }
+
+        Test.create({name: "Objects without a prototype can be identified explicitly", test() {
+            const object = Object.create(null);
+            const serial = Object.prototype.serial.call(object);
+            Assert.assertUndefined(object.uid);
+            Assert.assertEquals(serial, Object.prototype.serial.call(object, false));
+        }});
+
+        Test.create({name: "Native descriptor access errors propagate unchanged", test() {
+            const failure = new Error("Descriptor access failed");
+            const object = new Proxy({}, {
+                getOwnPropertyDescriptor() {throw failure;}
+            });
+            let actual;
+            try {Object.prototype.serial.call(object, false);
+            } catch (error) {
+                actual = error;
+            }
+            Assert.assertSame(failure, actual);
         }});
 
         // 5. Clones
         Test.create({test() {
-            const object = {};
+            const object = {uid: "application"};
             const serial = object.serial();
-            const clone = {...object};
+            const clone = Object.assign({}, object);
 
-            Assert.assertUndefined(clone.uid);
+            Assert.assertEquals("application", clone.uid);
+            Assert.assertEquals(0, Object.getOwnPropertySymbols(clone).length);
+            Assert.assertUndefined(clone.serial(false));
             Assert.assertNotEquals(serial, clone.serial());
 
             const element = document.createElement("div");
@@ -57,6 +208,7 @@
             const cloneElement = element.cloneNode(true);
 
             Assert.assertUndefined(cloneElement.uid);
+            Assert.assertUndefined(cloneElement.serial(false));
             Assert.assertNotEquals(elementSerial, cloneElement.serial());
         }});
 
@@ -65,6 +217,11 @@
             const object = {
                 value: "test"
             };
+            const keysBefore = Object.keys(object);
+            const entriesBefore = [];
+            for (const key in object)
+                entriesBefore.push(key);
+            const jsonBefore = JSON.stringify(object);
             object.serial();
 
             const keys = Object.keys(object);
@@ -73,22 +230,30 @@
                 entries.push(key);
             const json = JSON.stringify(object);
 
-            Assert.assertFalse(keys.includes("uid"));
-            Assert.assertFalse(entries.includes("uid"));
-            Assert.assertFalse(json.includes("uid"));
+            Assert.assertEquals(keysBefore.join(","), keys.join(","));
+            Assert.assertEquals(entriesBefore.join(","), entries.join(","));
+            Assert.assertEquals(jsonBefore, json);
         }});
 
         // 7. Descriptor
         Test.create({test() {
             const object = {};
-            object.serial();
+            const serial = object.serial();
 
-            const descriptor = Object.getOwnPropertyDescriptor(object, "uid");
+            const symbols = Object.getOwnPropertySymbols(object);
+            Assert.assertEquals(1, symbols.length);
+            const symbol = symbols[0];
+            const descriptor = Object.getOwnPropertyDescriptor(object, symbol);
 
             Assert.assertNotUndefined(descriptor);
+            Assert.assertEquals(serial, descriptor.value);
             Assert.assertFalse(descriptor.enumerable);
             Assert.assertFalse(descriptor.writable);
             Assert.assertFalse(descriptor.configurable);
+
+            Assert.assertFalse(Reflect.set(object, symbol, serial + 1));
+            Assert.assertFalse(Reflect.deleteProperty(object, symbol));
+            Assert.assertEquals(serial, object.serial());
         }});
 
         // 8. Types
@@ -96,66 +261,64 @@
             const object = {};
             const array = [];
             const map = new Map();
+            const callable = function() {};
             const element = document.createElement("div");
             const text = document.createTextNode("text");
 
             const objectSerial = object.serial();
             const arraySerial = array.serial();
             const mapSerial = map.serial();
+            const callableSerial = callable.serial();
             const elementSerial = element.serial();
             const textSerial = text.serial();
 
             Assert.assertNotUndefined(objectSerial);
             Assert.assertNotUndefined(arraySerial);
             Assert.assertNotUndefined(mapSerial);
+            Assert.assertNotUndefined(callableSerial);
             Assert.assertNotUndefined(elementSerial);
             Assert.assertNotUndefined(textSerial);
 
-            Assert.assertEquals(objectSerial, object.uid);
-            Assert.assertEquals(arraySerial, array.uid);
-            Assert.assertEquals(mapSerial, map.uid);
-            Assert.assertEquals(elementSerial, element.uid);
-            Assert.assertEquals(textSerial, text.uid);
+            Assert.assertEquals(objectSerial, object.serial(false));
+            Assert.assertEquals(arraySerial, array.serial(false));
+            Assert.assertEquals(mapSerial, map.serial(false));
+            Assert.assertEquals(callableSerial, callable.serial(false));
+            Assert.assertEquals(elementSerial, element.serial(false));
+            Assert.assertEquals(textSerial, text.serial(false));
         }});
 
-        // 9. No shared UID
+        // 9. No shared identity
         Test.create({test() {
-            Assert.assertUndefined(Object.prototype.uid);
+            Assert.assertUndefined(Object.prototype.serial(false));
         }});
 
-        const PATTERN_EXPECTED_NON_EXTENSIBLE = new RegExp([
-                "Cannot define property uid, object is not extensible",
-                "can't define property \"uid\": Object is not extensible",
-                "Attempting to define property on object that is not extensible."].join("|"), "i"
-        );
+        for (const restrict of [Object.freeze, Object.seal, Object.preventExtensions]) {
+            Test.create({name: `Initialize before ${restrict.name}`, test() {
+                const object = {};
+                const serial = object.serial();
+                Assert.assertSame(object, restrict(object));
+                Assert.assertEquals(serial, object.serial());
+                Assert.assertEquals(serial, object.serial(false));
+            }});
 
-        // 10.1. Non-extensible objects (frozen failed)
-        Test.create({expected: PATTERN_EXPECTED_NON_EXTENSIBLE, test() {
-            const frozen = Object.freeze({});
-            frozen.serial();
-        }});
+            Test.create({name: `Read an uninitialized object after ${restrict.name}`, test() {
+                const object = restrict({});
+                Assert.assertUndefined(object.serial(false));
+                Assert.assertUndefined(object.uid);
+                Assert.assertEquals(0, Object.getOwnPropertySymbols(object).length);
+            }});
 
-        // 10.2. Non-extensible objects (sealed failed)
-        Test.create({expected: PATTERN_EXPECTED_NON_EXTENSIBLE, test() {
-            const sealed = Object.seal({});
-            sealed.serial();
-        }});
-
-        // 10. Non-extensible objects
-        Test.create({test() {
-            const frozenWithUid = {uid: "frozen-uid"};
-            Object.freeze(frozenWithUid);
-            Assert.assertEquals("frozen-uid", frozenWithUid.serial());
-
-            const sealedWithUid = {uid: "sealed-uid"};
-            Object.seal(sealedWithUid);
-            Assert.assertEquals("sealed-uid", sealedWithUid.serial());
-        }});
+            Test.create({name: `Initialization after ${restrict.name} fails`,
+                expected: TypeError, test() {
+                    restrict({}).serial();
+                }});
+        }
 
         // 11. Reactive Objects
         Test.create({test() {
             const object = {
-                value: "test"
+                value: "test",
+                uid: "application"
             };
             const reactive = object.reactive();
 
@@ -164,11 +327,30 @@
             Composer.listen(Composer.EVENT_RENDER_START, listener);
 
             const serial = reactive.serial();
-            const uid = reactive.uid;
-            Assert.assertEquals(serial, uid);
+            Assert.assertEquals("application", reactive.uid);
+            Assert.assertEquals(serial, object.serial());
+            Assert.assertEquals(serial, reactive.serial(false));
             Composer.asynchronous(() => {
                 Assert.assertEquals(0, renders);
             });
+        }});
+
+        Test.create({name: "Raw objects and proxies share identity in either initialization order", test() {
+            const object = {};
+            const serial = object.serial();
+            const reactive = object.reactive();
+            Assert.assertEquals(serial, reactive.serial());
+            Object.freeze(object);
+            Assert.assertEquals(serial, reactive.serial(false));
+            Assert.assertEquals(serial, reactive.serial());
+
+            const prototype = {};
+            prototype.serial();
+            const child = Object.create(prototype);
+            const childReactive = child.reactive();
+            Assert.assertUndefined(childReactive.serial(false));
+            Assert.assertNotEquals(prototype.serial(false), childReactive.serial());
+            Assert.assertEquals(child.serial(), childReactive.serial());
         }});
 
         Test.start({auto:true});

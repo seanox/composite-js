@@ -55,8 +55,8 @@
         window.addEventListener("load", () => {
             for (const fixture of fixtures) {
                 Test.create({name:`Reject invalid composite before registration: ${fixture.error}`, test() {
-                    Assert.assertNull(window.___render_meta.get(fixture.element.uid));
-                    Assert.assertFalse(window.___render_meta.has(fixture.child.uid));
+                    Assert.assertNull(window.___render_meta.get(fixture.element.serial(false)));
+                    Assert.assertFalse(window.___render_meta.has(fixture.child.serial(false)));
                     Assert.assertEquals(fixture.error, fixture.element.textContent);
                     Assert.assertEquals(0, fixture.element.children.length);
                     Assert.assertTrue(failures.includes(fixture.error));
@@ -77,7 +77,7 @@
                 Assert.assertEquals("ready", document.getElementById("validSibling").textContent);
                 Assert.assertEquals("dock", lifecycle.join(","));
                 for (const id of ["validSibling", "repaired", "interceptorExpression", "expressionComposite"])
-                    Assert.assertTrue(window.___render_meta.has(document.getElementById(id).uid));
+                    Assert.assertTrue(window.___render_meta.has(document.getElementById(id).serial(false)));
             }});
 
             Test.create({name:"Keep rejected elements ignored during explicit and observed rendering", async test() {
@@ -93,8 +93,8 @@
                 invalid.appendChild(child);
                 Composer.render(child);
                 await new Promise(resolve => setTimeout(resolve, 50));
-                Assert.assertNull(window.___render_meta.get(invalid.uid));
-                Assert.assertFalse(window.___render_meta.has(child.uid));
+                Assert.assertNull(window.___render_meta.get(invalid.serial(false)));
+                Assert.assertFalse(window.___render_meta.has(child.serial(false)));
                 Assert.assertEquals("{{(invalidProbe.identifiers++, 'replacement')}}", child.id);
                 Assert.assertEquals("{{invalidProbe.children++}}", child.textContent);
                 Assert.assertEquals(0, invalidProbe.identifiers);
@@ -111,7 +111,7 @@
                     fixture.element.remove();
                 await new Promise(resolve => setTimeout(resolve, 50));
                 for (const fixture of fixtures)
-                    Assert.assertFalse(window.___render_meta.has(fixture.element.uid));
+                    Assert.assertFalse(window.___render_meta.has(fixture.element.serial(false)));
                 Assert.assertEquals(errors, failures.length);
                 Assert.assertEquals(0, uncaught.length);
                 const element = document.querySelector("template").content.firstElementChild.cloneNode(true);
@@ -120,7 +120,7 @@
                 await new Promise(resolve => setTimeout(resolve, 50));
                 Assert.assertEquals("replacement", element.id);
                 Assert.assertEquals("replacement ready", element.textContent);
-                Assert.assertTrue(window.___render_meta.has(element.uid));
+                Assert.assertTrue(window.___render_meta.has(element.serial(false)));
                 Assert.assertEquals("dock,replacement", lifecycle.join(","));
                 Assert.assertEquals(errors, failures.length);
                 Assert.assertEquals(0, uncaught.length);
@@ -135,7 +135,7 @@
                     await new Promise(resolve => setTimeout(resolve, 50));
                     Assert.assertEquals(errors + 1, failures.length);
                     Assert.assertEquals(messages + 1, logged.length);
-                    Assert.assertNull(window.___render_meta.get(element.uid));
+                    Assert.assertNull(window.___render_meta.get(element.serial(false)));
                     Assert.assertEquals(fixtures[4].error, element.textContent);
                     Assert.assertFalse(loaded.includes(element));
                     Composer.render(element);
@@ -143,12 +143,12 @@
 
                     element.remove();
                     await new Promise(resolve => setTimeout(resolve, 50));
-                    Assert.assertFalse(window.___render_meta.has(element.uid));
+                    Assert.assertFalse(window.___render_meta.has(element.serial(false)));
                     element.id = "reinserted";
                     element.innerHTML = "<span>{{'reinserted ready'}}</span>";
                     document.body.appendChild(element);
                     await new Promise(resolve => setTimeout(resolve, 50));
-                    Assert.assertTrue(window.___render_meta.get(element.uid) instanceof Object);
+                    Assert.assertTrue(window.___render_meta.get(element.serial(false)) instanceof Object);
                     Assert.assertEquals("reinserted ready", element.textContent);
                     Assert.assertTrue(loaded.includes(element));
                     Assert.assertEquals("dock,replacement,reinserted", lifecycle.join(","));
@@ -170,7 +170,7 @@
                 Composer.render(element);
                 Assert.assertEquals("repaired", element.id);
                 Assert.assertEquals("repaired ready", element.textContent);
-                Assert.assertTrue(window.___render_meta.get(element.uid) instanceof Object);
+                Assert.assertTrue(window.___render_meta.get(element.serial(false)) instanceof Object);
                 Assert.assertEquals(errors, failures.length);
             }});
 
@@ -185,7 +185,7 @@
                 const errors = failures.length;
                 Composer.render(element);
                 Assert.assertEquals("ordinary element", element.textContent);
-                Assert.assertTrue(window.___render_meta.get(element.uid) instanceof Object);
+                Assert.assertTrue(window.___render_meta.get(element.serial(false)) instanceof Object);
                 Assert.assertFalse(loaded.includes(element));
                 Assert.assertEquals(errors, failures.length);
             }});
@@ -213,13 +213,13 @@
                 Assert.assertEquals(errors + 1, failures.length);
                 Assert.assertEquals("Error: Composite ID read failed", failures[errors]);
                 Assert.assertEquals("Error: Composite ID read failed", element.textContent);
-                Assert.assertFalse(window.___render_meta.has(element.uid));
+                Assert.assertFalse(window.___render_meta.has(element.serial(false)));
                 Assert.assertFalse(loaded.includes(element));
 
                 element.textContent = "{{'recovered'}}";
                 Composer.render(element);
                 Assert.assertEquals("recovered", element.textContent);
-                Assert.assertTrue(window.___render_meta.get(element.uid) instanceof Object);
+                Assert.assertTrue(window.___render_meta.get(element.serial(false)) instanceof Object);
                 Assert.assertEquals(errors + 1, failures.length);
                 Assert.assertEquals(0, uncaught.length);
             }});

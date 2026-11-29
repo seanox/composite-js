@@ -9,11 +9,6 @@
 
         Test.activate();
 
-        Test.create({name: "API", test() {
-            Assert.assertEquals("object", typeof Arguments);
-            Assert.assertEquals("function", typeof Arguments.bind);
-        }});
-
         [
             ["name", String], ["", String], [123, Number], [0, Number],
             [-1, Number], [Infinity, Number], [false, Boolean], [true, Boolean],

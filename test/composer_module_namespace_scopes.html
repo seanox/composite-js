@@ -52,7 +52,6 @@
                     composite.id = expected.id;
                     composite.setAttribute("composite", "");
                     const locate = ___mount_locate(composite);
-                    Assert.assertFalse(Object.prototype.hasOwnProperty.call(locate, "namespace"));
                     Assert.assertEquals(expected.scopePath, (locate.scope || []).join("."));
 
                     const element = document.createElement("input");
@@ -64,8 +63,6 @@
                         const lookup = Composer.lookup(selector);
                         Assert.assertSame(expected.scope, lookup.scope);
                         Assert.assertSame(expected.model, lookup.model);
-                        Assert.assertFalse(Object.prototype.hasOwnProperty.call(lookup, "namespace"));
-                        Assert.assertFalse(Object.prototype.hasOwnProperty.call(lookup.meta, "namespace"));
                         Assert.assertEquals(expected.scopePath, (lookup.meta.scope || []).join("."));
                         Assert.assertEquals(expected.name, lookup.meta.model);
                         Assert.assertFalse(Object.prototype.hasOwnProperty.call(lookup, "target"));

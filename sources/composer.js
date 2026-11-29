@@ -1475,16 +1475,18 @@
         },
 
         /**
-         * Loads a resource (JS, CSS and HTML) from the application context.
-         * Resource paths are normalized as RAW locators and resolved from the
-         * application root, with or without a leading slash. An existing
-         * context prefix is not added again. Inputs are resource paths, not URLs.
-         * @param {string} resource Application-root resource path
+         * Loads a resource from the application context using a RAW locator.
+         * Locator paths are resolved from the application root. An existing
+         * context prefix is not added again. Other schemas and plain paths are
+         * rejected. JavaScript is executed and CSS is inserted once; all other
+         * resources return their trimmed text without interpretation.
+         * @param {string} resource RAW locator of an application resource
          * @param {boolean} [strict] Flag to enforce strict loading
          * @returns {object|string|undefined} Cached exports for JavaScript,
-         *     content for HTML, or undefined for CSS or unavailable resources
+         *     text for other resources, or undefined for CSS or unavailable
+         *     resources
          * @throws {Error} In the following cases
-         *     - Unsupported resource type
+         *     - Unsupported or non-RAW locator schema
          *     - HTTP status other than 200
          *     - Invalid RAW locator syntax
          *     - HTTP 404 in strict mode
@@ -1492,9 +1494,7 @@
         load(resource, strict) {
 
             resource = (resource || "").trim();
-            const locator = Locator.parse(LOCATOR_SCHEMA_RAW, `raw://${resource}`);
-            if (!/\.(js|css|html)$/i.test(locator.path))
-                throw new Error("Resource not supported" + (resource ? ": " + resource : ""));
+            const locator = Locator.parse(LOCATOR_SCHEMA_RAW, resource);
 
             resource = locator.uri.substring(locator.schema.length +1);
             const context = window.location.contextPath;
@@ -1542,10 +1542,8 @@
             // Object Publication, making the original object available as a
             // Named Application Object in the global JavaScript namespace.
 
-            // HTML/Markup is preloaded into the render cache if available.
-            // If markup exists for the composite, ATTRIBUTE_IMPORT with the URL
-            // is added to the item. Inserting then takes over the import
-            // implementation, which then also accesses the render cache.
+            // Other resources are cached and returned as text without parsing
+            // or insertion into the DOM.
 
             const content = _composer_resources[resource];
             if (resource.match(/\.js(\?.*)?$/i)) {
@@ -1565,8 +1563,7 @@
                 style.setAttribute("type", "text/css");
                 style.textContent = content;
                 head.appendChild(style);
-            } else if (resource.match(/\.html(\?.*)?$/i))
-                return content;
+            } else return content;
         },
 
         /**
@@ -1622,22 +1619,22 @@
                 const context = Composer.MODULES + "/" + resource;
                 const lookup = Object.lookup(path.join("."));
 
-                if (_composer_resources[context + ".composite"] === undefined)
+                if (!_composer_composites.has(context))
                     Composer.emit(EVENT_MODULE_LOAD, selector, resource);
-                _composer_resources[context + ".composite"] = null;
+                _composer_composites.add(context);
 
                 if (lookup === undefined
                         || lookup instanceof Element
                         || lookup instanceof HTMLCollection)
-                    this.load(context + ".js");
+                    this.load("raw://" + context + ".js");
 
                 if (!selector.innerHTML.trim())
-                    this.load(context + ".css");
+                    this.load("raw://" + context + ".css");
 
                 if (!selector.innerHTML.trim()
                         && !object.attributes.hasOwnProperty(ATTRIBUTE_IMPORT)
                         && !object.attributes.hasOwnProperty(ATTRIBUTE_OUTPUT)) {
-                    const content = this.load(context + ".html");
+                    const content = this.load("raw://" + context + ".html");
                     if (content === undefined)
                         return;
                     _recursion_detection(selector);
@@ -1994,6 +1991,9 @@
 
     /** Associative array of reusable content for rendering */
     const _composer_resources = {};
+
+    /** Composite module paths whose load event has been emitted */
+    const _composer_composites = new Set();
 
     /** Module exports by normalized JavaScript resource path */
     const _composer_scripting_exports = new Map();

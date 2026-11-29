@@ -10,7 +10,7 @@
 
         Test.activate();
 
-        Composer.load(Composer.MODULES + "/syntax.js");
+        Composer.load("raw://" + Composer.MODULES + "/syntax.js");
 
         const capture = new Capture();
         Composer.listen(Composer.EVENT_RENDER_END, () => {

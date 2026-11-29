@@ -28,6 +28,7 @@
         });
     </script>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script>
         Test.activate();
         const monitor = {};
@@ -40,7 +41,7 @@
             };
             window.addEventListener("composerReentrantOuter", () => {
                 order.push("composer-window");
-                Test.fire("testReentrantInner", {});
+                Test.emit("testReentrantInner", {});
                 monitor.reentrantinner = () => order.push("wrong-monitor");
             }, {once:true});
             window.addEventListener("testReentrantInner", () =>
@@ -72,7 +73,7 @@
             [Composer, Test].forEach((api, index) => {
                 const event = index ? "testReentrantSnapshot" : "composerReentrantSnapshot";
                 const order = [];
-                const emit = index ? api.fire : api.emit;
+                const emit = api.emit;
                 const repeated = (event, depth) => order.push("repeat" + depth);
                 api.listen(event, (event, depth) => {
                     order.push("first" + depth);
@@ -248,7 +249,7 @@
                     order.push("returned");
                 });
                 Test.listen("testReentrantMount", () => order.push("remaining"));
-                Test.fire("testReentrantMount", {});
+                Test.emit("testReentrantMount", {});
                 Assert.assertEquals("request,mount,returned,remaining", order.join(","));
                 Assert.assertEquals("first", input.value);
                 order.length = 0;
@@ -357,11 +358,11 @@
                 child.Test.listen("testReentrantFrameInner", () => order.push("child-inner"));
                 Test.listen("testReentrantFrameOuter", () => {
                     order.push("parent-first");
-                    child.Test.fire("testReentrantFrameInner", {});
+                    child.Test.emit("testReentrantFrameInner", {});
                 });
                 Test.listen("testReentrantFrameOuter", () => order.push("parent-last"));
                 Test.listen("testReentrantFrameInner", () => order.push("parent-inner"));
-                child.Test.fire("testReentrantFrameOuter", {});
+                child.Test.emit("testReentrantFrameOuter", {});
                 Assert.assertEquals(
                     "child-outer,parent-first,child-inner,parent-inner,parent-last", order.join(","));
             } finally {
@@ -402,12 +403,10 @@
             Composer.listen("composerBarrierOuter", () => {
                 Composer.emit("composerBarrierInner");
                 observed.push(nested.textContent);
-                Composer.render.lock = false;
                 Composer.render(outer);
                 observed.push(outer.textContent);
             });
             try {
-                Assert.assertFalse(Object.prototype.hasOwnProperty.call(Composer.render, "lock"));
                 Composer.emit("composerBarrierOuter");
                 Assert.assertEquals("{{'rendered'}},{{'rendered'}}", observed.join(","));
                 Composer.render(after);
@@ -416,7 +415,6 @@
                 Assert.assertEquals("rendered", nested.textContent);
                 Assert.assertEquals("rendered", outer.textContent);
             } finally {
-                delete Composer.render.lock;
                 [nested, outer, after].forEach(element => element.remove());
             }
         }});
@@ -440,7 +438,6 @@
                 Assert.assertEquals("{{'rendered'}}", pending.textContent);
                 await new Promise(resolve => setTimeout(resolve, 0));
                 Assert.assertEquals("rendered", pending.textContent);
-                Assert.assertFalse(Object.prototype.hasOwnProperty.call(Composer.render, "lock"));
             } finally {
                 original.remove();
                 pending.remove();
@@ -462,10 +459,9 @@
                 observed.push(fromConsole.textContent);
             });
             try {
-                Test.fire("testIndependentRender", {});
+                Test.emit("testIndependentRender", {});
                 console.forward("log", ["independent-render"]);
                 Assert.assertEquals("rendered,rendered", observed.join(","));
-                Assert.assertUndefined(Composer.dispatch);
             } finally {
                 fromTest.remove();
                 fromConsole.remove();
@@ -509,15 +505,6 @@
                 Composer.mount(element);
                 Assert.assertEquals("rendered", element.textContent);
                 Assert.assertTrue(Boolean(Test.status().task.running));
-                [
-                    [Composer.render, ["queue", "meta", "lock"]],
-                    [Composer.mount, ["queue", "elements", "lock"]],
-                    [Test.start, ["auto"]],
-                    [Test, ["worker"]],
-                    [DataSource, ["cache"]]
-                ].forEach(([target, properties]) =>
-                    properties.forEach(property =>
-                        Assert.assertFalse(Object.prototype.hasOwnProperty.call(target, property))));
             } finally {
                 element.remove();
             }

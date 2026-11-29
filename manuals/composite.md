@@ -184,19 +184,31 @@ therefore be used with the appropriate qualification. Full definitions are in
   lifecycle
 
 ## Runtime Resources
-Application-wide scripts and styles may need to be available before composites
-are rendered.
+At runtime, resources are loaded with `Composer.load(resource, strict)` using
+RAW locators within the [application context path](
+    extensions.md#windowlocationcontextpath).
 
-[`Composer.EVENT_READY`](events.md#composer-event-ready) fires before the
-renderer starts. Applications use it to load the resources they need into the
-runtime before rendering begins. `common.js` and `common.css` are examples of
-shared JavaScript and stylesheets; applications can load them like any other
-application resource.
+Loading is synchronous and cached. `.js` resources execute once and return their
+exports; `.css` resources are inserted once as stylesheets and return
+`undefined`. All other resources return trimmed text without interpretation.
 
-`Composer.load` supports HTML, CSS and JavaScript resources located exclusively
-within the [application context path](extensions.md#windowlocationcontextpath).
+By default, a non-existent resource (HTTP 404) returns `undefined`. Setting
+`strict` to `true` makes this an error instead. Other loading and script
+execution errors are always thrown to the caller.
+
+Failed requests are not retried. Later calls for the same resource return
+`undefined`, even with `strict` set to `true`. The flag therefore only affects
+the first request.
+
+```javascript
+Composer.load("raw://assets/common.js", true);
+Composer.load("raw://assets/common.css", true);
+const markup = Composer.load("raw://assets/fragment.html", true);
+const text = Composer.load("raw://assets/settings.json", true);
+```
+
 See the [resource boundary](architecture.md#trust-boundary) for the limits of
-that application context.
+the application context.
 
 ```text
 + assets
@@ -205,6 +217,11 @@ that application context.
   - ...
 - index.html
 ```
+
+Application-wide scripts and styles, such as `common.js` and `common.css`, may
+need to be available before composites are rendered. Applications can load them
+in a listener for [`Composer.EVENT_READY`](events.md#composer-event-ready),
+which fires before the renderer starts.
 
 ## Namespace
 Namespaces provide hierarchical structuring of named application objects and

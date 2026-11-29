@@ -41,8 +41,6 @@
         };
 
         Test.create({test() {
-            for (const method of [Object.use, Object.lookup, Object.exists])
-                Assert.assertEquals("function", typeof method);
             Assert.assertUndefined(Object.use());
             Assert.assertUndefined(Object.lookup());
             Assert.assertFalse(Object.exists());

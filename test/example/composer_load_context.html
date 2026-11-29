@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <script>
+        window.__composerLoadProbe = {requests: []};
+        (() => {
+            const open = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function(method, url, ...variants) {
+                window.__composerLoadProbe.requests.push(String(url));
+                return open.call(this, method, url, ...variants);
+            };
+        })();
+    </script>
+    <script src="../composite-js-testing.js"></script>
+    <script>
+        (() => {
+            const probe = window.__composerLoadProbe;
+            const invoke = callback => {
+                try {
+                    return {value: callback()};
+                } catch (error) {
+                    return {error: error.message};
+                }
+            };
+            probe.contextPath = window.location.contextPath;
+            probe.rootRelativeJavascript = invoke(() =>
+                Composer.load("raw:///composer_load_resource.js", true));
+            const href = window.location.href;
+            window.history.replaceState(null, "",
+                `${probe.contextPath}/nested/page.html`);
+            probe.javascript = invoke(() =>
+                Composer.load("raw://composer_load_resource.js", true));
+            window.history.replaceState(null, "", href);
+            probe.rootRelativeCss = invoke(() =>
+                Composer.load("raw:///composer_load_resource.css", true));
+            probe.css = invoke(() =>
+                Composer.load("raw://composer_load_resource.css", true));
+            probe.cssInserted = Array.from(document.querySelectorAll("html head style"))
+                .some(style => style.textContent.includes("composer-load-context"));
+            probe.rootRelativeHtml = invoke(() =>
+                Composer.load("raw:///composer_load_resource.html", true));
+            probe.contextQualifiedHtml = invoke(() =>
+                Composer.load("raw:///example/composer_load_resource.html", true));
+            probe.html = invoke(() =>
+                Composer.load("raw://composer_load_resource.html", true));
+            probe.normalizedHtml = [
+                "./composer_load_resource.html",
+                "../composer_load_resource.html",
+                "/../composer_load_resource.html",
+                "//composer_load_resource.html",
+                "/example/assets/../composer_load_resource.html",
+                "assets%2f..%2fcomposer_load_resource.html",
+                "assets%252f..%252fcomposer_load_resource.html",
+                "assets\\..\\composer_load_resource.html"
+            ].map(resource => invoke(() => Composer.load("raw://" + resource, true)));
+
+            const requests = probe.requests.length;
+            probe.urlPaths = [
+                window.location.origin + "/example/composer_load_resource.js",
+                "https://example.invalid/example/composer_load_resource.js"
+            ].map(resource => invoke(() => Composer.load(resource, true)));
+            probe.urlPathRequests = probe.requests.slice(requests);
+            probe.missing = invoke(() =>
+                Composer.load("raw://composer_load_missing.js"));
+            probe.cachedMissing = invoke(() =>
+                Composer.load("raw://composer_load_missing.js", true));
+            probe.strictMissing = invoke(() =>
+                Composer.load("raw://composer_load_missing_strict.js", true));
+            probe.cachedStrictMissing = invoke(() =>
+                Composer.load("raw://composer_load_missing_strict.js", true));
+        })();
+    </script>
+  </head>
+  <body>
+  </body>
+</html>

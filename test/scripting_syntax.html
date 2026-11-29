@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script src="assets/capture.js"></script>
     <script type="text/javascript">
 
         Test.activate();
 
-        Composer.include("syntax");
+        Composer.load(Composer.MODULES + "/syntax.js");
 
         const capture = new Capture();
         Composer.listen(Composer.EVENT_RENDER_END, () => {

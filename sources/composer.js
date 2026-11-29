@@ -480,14 +480,13 @@
         },
         
         /**
-         * Validates the as selector passed element(s), if the element(s) are
-         * marked with ATTRIBUTE_VALIDATE, a two-step validation is performed.
-         * In the first step, the HTML5 validation is checked if it exists. If
-         * this validation is valid or does not exist, the application module
-         * based validation is executed if it exists. For this purpose, the
-         * static method validate is expected in the application module. The
-         * current element and the current value (if available) are passed as
-         * arguments.
+         * Validates the as selector passed element. If the element is marked
+         * with ATTRIBUTE_VALIDATE, a two-step validation is performed. In the
+         * first step, the HTML5 validation is checked if it exists. If  this
+         * validation is valid or does not exist, the application module based
+         * validation is executed if it exists. For this purpose, the static
+         * method validate is expected in the application module. The current
+         * element and the current value (if available) are passed as arguments.
          * 
          * The validation can have four states:
          *
@@ -511,12 +510,12 @@
          * In all states except true, a possible value is not synchronized with
          * the application module.
          *
-         * @param {Element|string} selector DOM element or a string
+         * @param {Element|string} selector DOM element or a unique CSS selector
          * @param {boolean} [lock=true] Unlocking of the application module
          *     validation
-         * @returns {boolean|undefined} Validation result
-         *     true, false, undefined/void
-         * @throws {Error} In case of a non-unique selector
+         * @returns {*} Unchanged validation result of the element; undefined if
+         *     no element is found or the element was not rendered
+         * @throws {Error} If the selector is not unique (several nodes found).
          */
         validate(selector, lock) {
             
@@ -528,19 +527,12 @@
                 selector = selector.trim();
                 if (!selector)
                     return;
-                let validate = Array.from(document.querySelectorAll(selector));
-                validate.forEach((node, index) => {
-                    validate[index] = Composer.validate(node, lock);
-                    if (validate[index] === undefined)
-                        validate[index] = 0;
-                    else validate[index] = validate[index] === true ? 1 : 2; 
-                });
-                validate = validate.join("");
-                if (validate.match(/^1+$/))
-                    return true;
-                if (validate.match(/2/))
-                    return false;
-                return;
+                const nodes = document.querySelectorAll(selector);
+                if (nodes.length <= 0)
+                    return;
+                if (nodes.length > 1)
+                    throw new Error("Selector is not unique");
+                return Composer.validate(nodes[0], lock);
             }
 
             if (!(selector instanceof Element))
@@ -664,9 +656,10 @@
         },
 
         /**
-         * Mounts the as selector passed element(s) with all its children where
-         * a composite binding is possible. Mount is possible for all elements
-         * with ATTRIBUTE_ID, not only for composite objects and their children.
+         * Mounts the selected rendered element(s) where a composite binding is
+         * possible. Selectors may match multiple elements; this method does not
+         * traverse their descendants. Mount is possible for all elements with
+         * ATTRIBUTE_ID, not only for composite objects and their children.
          *
          * Composite binding is about linking of HTML elements in markup (view)
          * with the corresponding application module.
@@ -744,12 +737,14 @@
          * selector once the lock is free, removing it before processing.
          * A parameterless call does nothing when the queue is empty.
          *
+         * Mount errors are logged and reported through Composer.EVENT_ERROR.
+         * Processing stops for the current element, but other selected elements
+         * and queued requests continue. No error output is written to the DOM;
+         * changes already made are not rolled back.
+         *
          * @param {Element|string} [selector] DOM element or a string; omitted
          *     to resume queued mounting
          * @param {object} [lock] Shared transaction lock for internal calls
-         * @throws {Error} In the following cases:
-         *     - TOOD: composite or element ID is invalid
-         *     - TOOD: application module path traverses an unsupported object node
          */
         mount(selector, lock) {
 
@@ -1033,6 +1028,9 @@
                             selector[ATTRIBUTE_VALUE] = value;
                     }
                 }
+            } catch (error) {
+                console.error(error);
+                Composer.emit(EVENT_ERROR, error);
             } finally {
                 lock.release(() =>
                     Composer.emit(EVENT_MOUNT_END, lock.selector));
@@ -1366,7 +1364,7 @@
                         if (_render_attribute_condition_initialize(selector, object, serial, lock))
                             return;
                         if (object.attributes.hasOwnProperty(ATTRIBUTE_COMPOSITE))
-                            Composer.include(selector);
+                            Composer.compose(selector);
                     }
                 }
 
@@ -1477,31 +1475,34 @@
         },
 
         /**
-         * Loads a resource (JS, CSS, HTML are supported).
-         * @param {string} resource Path to the resource
+         * Loads a resource (JS, CSS and HTML) from the application context.
+         * Resource paths are normalized as RAW locators and resolved from the
+         * application root, with or without a leading slash. An existing
+         * context prefix is not added again. Inputs are resource paths, not URLs.
+         * @param {string} resource Application-root resource path
          * @param {boolean} [strict] Flag to enforce strict loading
          * @returns {object|string|undefined} Cached exports for JavaScript,
          *     content for HTML, or undefined for CSS or unavailable resources
          * @throws {Error} In the following cases
          *     - Unsupported resource type
-         *     - HTTP status other than 200 or 404 (with strict)
+         *     - HTTP status other than 200
+         *     - Invalid RAW locator syntax
+         *     - HTTP 404 in strict mode
          */
         load(resource, strict) {
 
             resource = (resource || "").trim();
-            if (!resource.match(/\.(js|css|html)(\?.*)?$/i))
-                throw new Error("Resource not supported" + (resource ? ": " + resource : ""))
+            const locator = Locator.parse(LOCATOR_SCHEMA_RAW, `raw://${resource}`);
+            if (!/\.(js|css|html)$/i.test(locator.path))
+                throw new Error("Resource not supported" + (resource ? ": " + resource : ""));
 
-            const normalize = (path) => {
-                const anchor = document.createElement("a");
-                anchor.href = path;
-                return anchor.pathname.replace(/\/{2,}/g, "/");
-            };
+            resource = locator.uri.substring(locator.schema.length +1);
+            const context = window.location.contextPath;
+            if (context && resource.startsWith(`${context}/`))
+                resource = resource.substring(context.length);
+            resource = window.location.combine(context, resource);
 
             // JS and CSS are loaded only once
-            resource = normalize(resource);
-            if (!resource.startsWith(Composer.MODULES + "/"))
-                throw new Error("Resource not supported: " + resource);
             if (resource in _composer_resources) {
                 if (resource.match(/\.js(\?.*)?$/i))
                     return _composer_scripting_exports.get(resource);
@@ -1569,107 +1570,82 @@
         },
 
         /**
-         * Loads the resources of a composite module. The assumption is, for
-         * composites, the resources are outsourced. JS and HTML are supported.
-         * Resources are stored in the module directory (./modules by default is
-         * relative to the page URL). The resources (response) are stored in the
-         * render cache, but only to detect and prevent repeated loading. The
-         * resources will only be requested once. If they do not exist (status
-         * 404), it is not tried again. Otherwise, an error is thrown if the
-         * request is not answered with status 200.
-         *
-         * The method also supports string arrays for resources with path. Then
-         * each path element is an array entry.
+         * Loads the resources of a composite module into the runtime for its
+         * realization. Selectors may match multiple elements, processed
+         * individually; an element does not traverse its descendants.
+         * Unsupported, unrendered and excluded elements are skipped. Resources
+         * are loaded from the module directory (./modules by default, relative
+         * to the page URL) in JS, CSS, HTML order. The load method caches
+         * resources and does not repeat unsuccessful requests.
          *
          * Following rules apply to loading resources:
-         * - Composite ID / namespace / path must have a valid syntax
+         * - The element must declare a composite with a valid ID and namespace
          * - HTML is loaded only for elements when the elements have no content
-         * - CSS is only loaded when HTML is also loaded
+         *   and neither import nor output is declared
+         * - CSS is loaded only for elements when the elements have no content
          * - JavaScript is loaded only if no corresponding application module
          *   exists
          *
-         * @param {Element|string} composite DOM element or a string
-         * @throws {TypeError|Error} In case of invalid composite or invalid
-         *     composite declaration
+         * Errors are logged and reported through Composer.EVENT_ERROR.
+         * Processing stops for the current composite, but other selected
+         * composites continue. No error output is written to the DOM and
+         * completed changes are not rolled back. Rendering may continue
+         * with the resources and markup already available.
+         *
+         * @param {Element|string} [selector] Composite element or CSS selector
          */
-        include(...composite) {
-
-            if (composite.length <= 0
-                    || (composite.length === 1
-                            && !(composite[0] instanceof Element)
-                            && typeof composite[0] !== "string"))
-                throw new TypeError("Invalid composite for include");
-            if (composite.length === 1
-                    && composite[0] instanceof Element)
-                composite = composite[0];
-
-            let resource = composite;
-
-            let object = null;
-            if (composite instanceof Element) {
-                object = _render_meta.get(composite.uid);
-                if (!composite.hasAttribute(ATTRIBUTE_ID) || !object)
-                    throw new Error("Requires a composite");
-                const meta = _mount_locate(composite);
-                if (!meta.scope)
-                    meta.scope = [];
-                meta.scope.push(meta.model);
-                resource = meta.scope;
-            }
-
-            const context = Composer.MODULES + "/" + resource.join("/");
-
-            // Based on namespace and resource a corresponding JavaScript object
-            // is searched for. Later, it is also decided whether JavaScript
-            // must be loaded. This is only necessary if lookup cannot determine
-            // an application module (undefined or element). Theoretically an
-            // error can occur here with invalid namespace/composite IDs, but
-            // this must already have been noticed before -- otherwise this is a
-            // bug!
-
-            const lookup = Object.lookup(resource.join("."));
-
-            resource = resource.join("/");
-
-            // Was the composite module already loaded?
-            // Initially EVENT_MODULE_LOAD is triggered.
-            if (_composer_resources[context + ".composite"] === undefined)
-                Composer.emit(EVENT_MODULE_LOAD, composite, resource);
-            _composer_resources[context + ".composite"] = null;
-
-            // The sequence of loading is strictly defined: JS, CSS, HTML
-
-            // JavaScript is only loaded if no corresponding object exists for
-            // the Composite ID or the object is an element object
-            if (lookup === undefined
-                    || lookup instanceof Element
-                    || lookup instanceof HTMLCollection
-                    || resource === "common")
-                this.load(context + ".js");
-
-            // CSS for common is loaded once and independent of an element.
-            if (resource === "common")
-                this.load(context + ".css");
-
-            // CSS for a composite is only loaded if the element does not
-            // contain a markup (inner HTML). It is assumed that an empty
-            // composite element has outsourced markup.
-            if (composite instanceof Element
-                    && !composite.innerHTML.trim())
-                this.load(context + ".css");
-
-            // HTML/markup is only required if the composite has no content and
-            // will not be filled with ATTRIBUTE_IMPORT or ATTRIBUTE_OUTPUT.
-            if (composite instanceof Element
-                    && !composite.innerHTML.trim()
-                    && !object.attributes.hasOwnProperty(ATTRIBUTE_IMPORT)
-                    && !object.attributes.hasOwnProperty(ATTRIBUTE_OUTPUT)) {
-                const content = this.load(context + ".html");
-                if (content === undefined)
+        compose(selector) {
+            try {
+                if (typeof selector === "string") {
+                    selector = selector.trim();
+                    if (!selector)
+                        return;
+                    document.querySelectorAll(selector).forEach(element =>
+                        Composer.compose(element));
                     return;
-                _recursion_detection(composite);
-                if (composite instanceof Element)
-                    composite.innerHTML = content;
+                }
+
+                if (!(selector instanceof Element)
+                        || selector.nodeName.match(PATTERN_ELEMENT_IGNORE)
+                        || _render_element_ignore(selector))
+                    return;
+                const object = _render_meta.get(selector.uid);
+                if (!object
+                        || !object.attributes.hasOwnProperty(ATTRIBUTE_COMPOSITE))
+                    return;
+
+                const composite = _composite_parse(selector);
+                if (composite.error)
+                    throw composite.error;
+                const path = composite.scope.concat(composite.name);
+                const resource = path.join("/");
+                const context = Composer.MODULES + "/" + resource;
+                const lookup = Object.lookup(path.join("."));
+
+                if (_composer_resources[context + ".composite"] === undefined)
+                    Composer.emit(EVENT_MODULE_LOAD, selector, resource);
+                _composer_resources[context + ".composite"] = null;
+
+                if (lookup === undefined
+                        || lookup instanceof Element
+                        || lookup instanceof HTMLCollection)
+                    this.load(context + ".js");
+
+                if (!selector.innerHTML.trim())
+                    this.load(context + ".css");
+
+                if (!selector.innerHTML.trim()
+                        && !object.attributes.hasOwnProperty(ATTRIBUTE_IMPORT)
+                        && !object.attributes.hasOwnProperty(ATTRIBUTE_OUTPUT)) {
+                    const content = this.load(context + ".html");
+                    if (content === undefined)
+                        return;
+                    _recursion_detection(selector);
+                    selector.innerHTML = content;
+                }
+            } catch (error) {
+                console.error(error);
+                Composer.emit(EVENT_ERROR, error);
             }
         }
     });
@@ -2370,9 +2346,9 @@
 
             // Load the composite module resources.
             // That no resources are loaded more than once is taken care of by
-            // the include method of Composer.
+            // the compose method of Composer.
             if (attributes.hasOwnProperty(ATTRIBUTE_COMPOSITE))
-                Composer.include(element);
+                Composer.compose(element);
 
             selector.parentNode.insertBefore(element, selector);
 
@@ -3032,26 +3008,6 @@
     // - The attributes of the renderer (Composer.PATTERN_ATTRIBUTE_ACCEPT)
     //   are protected by the MutationObserver and cannot be manipulated.
     window.addEventListener("load", () => {
-    
-        // The inverse indicator release shows when an element has been rendered
-        // because the renderer removes this attribute. This effect is used for
-        // CSS to show elements only in rendered state. A corresponding CSS rule
-        // is automatically added to the HEAD when the page is loaded.
-        if (document.querySelector("html")) {
-            if (!document.querySelector("html head"))
-                document.querySelector("html").appendChild(document.createElement("head"));
-            const style = document.createElement("style");
-            style.setAttribute("type", "text/css");
-            style.innerHTML = "*[release] {display:none!important;}";
-            document.querySelector("html head").appendChild(style);
-        }
-        
-        // Initially the common resources are loaded.
-        // The common resources are similar to an autostart, they are used to
-        // initialize the single page application. They consist of common.js and
-        // common.css. The configuration of the routing and essential styles
-        // can/should be stored here.
-        Composer.include("common");
 
         const _cleanup = (node) => {
             // The MutationObserver also maps the moving of nodes, which is
@@ -3262,4 +3218,17 @@
 
         Composer.render(document.body);
     });
+
+    // The inverse indicator release shows when an element has been rendered
+    // because the renderer removes this attribute. This effect is used for CSS
+    // to show elements only in rendered state. A corresponding CSS rule is
+    // automatically added to the HEAD when the page is loaded.
+    if (document.querySelector("html")) {
+        if (!document.querySelector("html head"))
+            document.querySelector("html").appendChild(document.createElement("head"));
+        const style = document.createElement("style");
+        style.setAttribute("type", "text/css");
+        style.innerHTML = "*[release] {display:none!important;}";
+        document.querySelector("html head").appendChild(style);
+    }
 })();

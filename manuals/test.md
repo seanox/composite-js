@@ -266,6 +266,9 @@ Test.start({monitor: {
     start(status) {
         // The method is called with the start.
     },
+    ready(status) {
+        // The method is called when the run is prepared, before its first task.
+    },
     suspend(status) {
         // The method is called with suspension.
     },
@@ -437,6 +440,9 @@ and parent-window propagation can continue.
 List of available events:
 
 ```javascript
+Test.EVENT_ACTIVATED
+Test.EVENT_READY
+
 Test.EVENT_FINISH
 Test.EVENT_INTERRUPT
 Test.EVENT_PERFORM

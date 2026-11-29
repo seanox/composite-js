@@ -15,6 +15,7 @@
       }
     </style>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
     
         Test.activate();
@@ -50,7 +51,9 @@
                 if (element === document.querySelector("#model #submit")
                         || element === document.querySelector("#model #button")
                         || element === document.querySelector("#model #link")) {
-                    return Composer.validate("#model #email, #model #password");
+                    const results = Array.from(document.querySelectorAll("#model #email, #model #password"),
+                        field => Composer.validate(field));
+                    return results.every(result => result === true);
                 }
                 return Composer.validate(element);
             },

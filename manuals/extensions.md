@@ -64,6 +64,7 @@ not converted, and a type mismatch does not fall back to a shorter signature.
 | Allowed type                                    | Accepted values                                                           |
 |-------------------------------------------------|---------------------------------------------------------------------------|
 | `String`, `Number`, `Boolean`                   | Corresponding primitives, including `NaN` for `Number`; not boxed values. |
+| `Symbol`                                        | Primitive symbols, including `Symbol.for(...)` values; not boxed values.  |
 | `Function`                                      | Functions.                                                                |
 | `Object`                                        | Non-null objects, including arrays; not functions.                        |
 | Other types, such as `Array`, `Date`, `Element` | Values accepted by `instanceof` for that type.                            |

@@ -126,7 +126,7 @@
     - [Tag](markup.md#tag)
     - [Selector](markup.md#selector)
     - [Interceptor](markup.md#interceptor)
-    - [Parameters](markup.md#parameters)
+    - [Static Attributes](markup.md#static-attributes)
   - [Runtime Hardening](markup.md#runtime-hardening)
 - __[Scripting](scripting.md#scripting)__
   - [Embedded Composite Script](scripting.md#embedded-composite-script)

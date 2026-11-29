@@ -182,6 +182,8 @@
                                 return typeof value === "number";
                             if (type === Boolean)
                                 return typeof value === "boolean";
+                            if (type === Symbol)
+                                return typeof value === "symbol";
                             if (type === Function)
                                 return typeof value === "function";
                             if (type === Object)

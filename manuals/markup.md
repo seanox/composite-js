@@ -31,7 +31,7 @@ and options for customization.
   - [Tag](#tag)
   - [Selector](#selector)
   - [Interceptor](#interceptor)
-  - [Parameters](#parameters)
+  - [Static Attributes](#static-attributes)
 - [Runtime Hardening](#runtime-hardening)
 
 ## Attributes
@@ -734,54 +734,82 @@ Composer.customize(function(element) {
 });
 ```
 
-### Parameters
-`Composer.customize(...)` also accepts configuration parameters instead of a tag
-or a selector. Parameters begin with the character `@` and are case insensitive.
-The configuration can be done several times, the values are then merged.
+### Static Attributes
+Static attributes are part of [Runtime Hardening](#runtime-hardening). At
+runtime, changes to these attributes are reverted and removed attributes are
+restored asynchronously.
+
+Each attribute must be registered individually, using an explicit attribute
+selector of the form `[name]` and a primitive Symbol. Registration is possible
+at any time during runtime. Registered names are collected cumulatively and
+apply globally. Unsupported keys produce `console.warn(...)` and are ignored.
+Keys of the required form containing an invalid DOM attribute name throw an
+error.
 
 ```javascript
-Composer.customize("@ATTRIBUTES-STATICS", "action name src type");
+Composer.customize("[action]", Symbol());
 ```
 
-The following parameters are supported:
-
-| Parameter             | Function                                       |
-|-----------------------|------------------------------------------------|
-| `@ATTRIBUTES-STATICS` | List of static attributes, see [Runtime Hardening](#runtime-hardening) |
+Registrations cannot be removed or replaced. Composer control attributes are
+excluded.
 
 ## Runtime Hardening
 Seanox composite-js hardens the markup against manipulation at runtime. On the
 one hand, hidden markup with a condition is physically removed from the DOM and
 on the other hand, the composer observes manipulations of attributes at runtime.
-This observation is based on a filter with static attributes. Static attributes
-are read when an element is created in the DOM and restored when manipulated
-(deleted/changed).
+The MutationObserver asynchronously restores static attributes after changes
+or deletion. If a captured attribute was absent, a subsequently added attribute
+is removed instead of being restored as a `"null"` value.
 
 > [!NOTE]
 > Runtime hardening is not a security feature. Manipulations are reverted
 > afterwards and only for composite-internal and static attributes. It does not
 > protect against manipulation with full access to the runtime.
 
-Static attributes are configured with the [parameter](#parameters)
-`@ATTRIBUTES-STATICS`. The configuration can be done several times, the values
-are then merged, but they cannot be removed. If static attributes are declared
-later at runtime, their current values must be captured for all elements with a
-complete scan of the DOM.
+Static attributes are registered through [customizing](#static-attributes).
+Independent modules can add requirements without replacing other modules'
+registrations:
 
 ```javascript
-Composer.customize("@ATTRIBUTES-STATICS", "action name src type");
-Composer.customize("@Attributes-Statics", "required");
-Composer.customize("@attributes-statics", "method action");
-...
+["action", "name", "src", "type"].forEach(name =>
+    Composer.customize("[" + name + "]", Symbol()));
+Composer.customize("[required]", Symbol());
+Composer.customize("[method]", Symbol());
 ```
 
 ```html
 <form method="POST" action="/service">
-  <input type="user" name="user"
+  <input type="text" name="user"/>
   <input type="password" name="password"/>
   <input type="submit"/>
 </form>
 ```
+
+Registration synchronously captures the current DOM value or absence on
+already rendered elements, without evaluating expressions or triggering
+rendering. Duplicate registrations do not perform another capture. For newly
+rendered elements, references are captured after initial attribute rendering,
+including expression evaluation.
+
+Pending MutationObserver records do not supply earlier registration values.
+For example, on an already rendered element whose `title` is not yet static:
+
+```javascript
+element.setAttribute("title", "B");
+Composer.customize("[title]", Symbol()); // Captures B synchronously.
+element.setAttribute("title", "C");     // Subsequently restored to B.
+```
+
+If `title` already has reference `"A"`, repeating its registration after
+writing `"B"` keeps `"A"`. Moving a rendered element retains its references;
+an element removed and later rendered anew receives fresh references.
+
+Expressions and their renderer metadata remain available for regular renders.
+An expression can write a new attribute value, but while the attribute is
+static, the observer restores the captured reference afterwards. Renderer
+writes and application writes are treated alike; neither updates the
+reference. Built-in rules for `id`, `composite` and other Composer controls
+remain independent of these additional registrations.
 
 
 

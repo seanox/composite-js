@@ -86,7 +86,7 @@
                 throw new Error(`HTTP status ${request.status} for ${request.responseURL}`);
             const response = request.responseXML;
             if (!response || !response.documentElement)
-                throw new Error(`Invalid XML for ${resource}`);
+                throw new Error(`Invalid xml for ${resource}`);
             if (cache)
                 cache.set(resource, response);
             return response.clone();
@@ -235,7 +235,7 @@
             }
 
             if (!(xml instanceof XMLDocument))
-                throw new TypeError("Invalid xml document");   
+                throw new TypeError("Invalid xml document");
             if (!(style instanceof XMLDocument))
                 throw new TypeError("Invalid xslt stylesheet");
 

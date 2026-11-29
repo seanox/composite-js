@@ -12,6 +12,7 @@
         [
             ["name", String], ["", String], [123, Number], [0, Number],
             [-1, Number], [Infinity, Number], [false, Boolean], [true, Boolean],
+            [Symbol(), Symbol], [Symbol.for("static"), Symbol], [Symbol, Function],
             [() => {}, Function], [function() {}, Function],
             [{}, Object], [Object.create(null), Object], [[], Object],
             [new Date(), Object], [[], Array], [new Date(), Date],
@@ -38,10 +39,10 @@
             Assert.assertEquals(value, Arguments.bind([value], [{value: [Object]}]).value);
         }});
 
-        ["name", 123].forEach(value => {
+        ["name", 123, Symbol()].forEach(value => {
             Test.create({name: "Union of primitive types: " + typeof value, test() {
                 Assert.assertEquals(value,
-                    Arguments.bind([value], [{value: [String, Number]}]).value);
+                    Arguments.bind([value], [{value: [String, Number, Symbol]}]).value);
             }});
         });
 
@@ -76,7 +77,8 @@
             [123, Object], [false, Object], [() => {}, Object],
             [new String("name"), String], [new Number(123), Number],
             [new Boolean(false), Boolean], ["123", Number], [0, Boolean],
-            [true, Number], [{}, Function], [{}, Array]
+            [true, Number], [{}, Function], [{}, Array],
+            [Object(Symbol()), Symbol], ["static", Symbol], [Symbol, Symbol]
         ].forEach(([value, type], index) => {
             Test.create({name: "Rejected type without coercion #" + (index +1),
                     expected: TypeError, test() {

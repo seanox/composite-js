@@ -3,26 +3,272 @@
   <head>
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
-    <script src="composite-js-testing.js"></script>
+    <script src="composite-js-debug-testing.js"></script>
     <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
         Test.activate();
 
-        Composer.listen(Composer.EVENT_RENDER_END, () => {
-            Composer.customize("@ATTRIBUTES-STATICS", "title1");
-            const element = document.querySelector("#example");
-            element.setAttribute("title1", "changed");
+        const staticModel = {value: "initial", absent: undefined,
+            conditional: "first", visible: true, reads: 0,
+            get counted() {this.reads++; return this.value;}};
+        const delay = () => new Promise(resolve => window.setTimeout(resolve, 0));
+        const metadata = element => window.___render_meta.get(element.uid);
+        const register = name => Composer.customize("[" + name + "]", Symbol());
+        const fixture = id => ({
+            element: document.getElementById(id),
+            name: "data-static-" + id
+        });
+        let started = false;
+
+        ["data-static-expression-initial", "data-static-absent",
+            "data-static-conditional", "__proto__", "constructor", "hasownproperty"]
+            .forEach(register);
+        Composer.customize("div[data-static-skip]", () => false);
+
+        Test.create({name: "Modules register normalized names cumulatively using any primitive Symbol", test() {
+            const marker = Symbol("description is not interpreted");
+            const size = window.___statics.size;
+            Composer.customize(" [DATA-MODULE-FIRST] ", marker);
+            Composer.customize("[data-module-second]", Symbol());
+            Composer.customize("[data-module-first]", Symbol.for("another marker"));
+            Assert.assertEquals(size + 2, window.___statics.size);
+            Assert.assertTrue(window.___statics.has("data-module-first"));
+            Assert.assertTrue(window.___statics.has("data-module-second"));
+        }});
+
+        for (const key of ["", " ", "name", "input[name]", "[]", "[ name]", "[name ]",
+            "[na\tme]", "[na\nme]", "[[name]]", "[name][type]", "[name=value]",
+            "[name~='value']", "[name] suffix"])
+            Test.create({name: "Unsupported Symbol key is warned and skipped: " + key, test() {
+                const warn = console.warn;
+                const warnings = [];
+                const size = window.___statics.size;
+                const macros = window.___macros.size;
+                const selectors = window.___selectors.size;
+                console.warn = (...values) => warnings.push(values);
+                try {Composer.customize(key, Symbol());
+                } finally {
+                    console.warn = warn;
+                }
+                Assert.assertEquals(1, warnings.length);
+                Assert.assertTrue(String(warnings[0]).includes(key.trim()));
+                Assert.assertEquals(size, window.___statics.size);
+                Assert.assertEquals(macros, window.___macros.size);
+                Assert.assertEquals(selectors, window.___selectors.size);
+            }});
+
+        for (const name of ['a"b', "a\\b", "a/b", "a>b"])
+            Test.create({name: "Invalid DOM attribute names throw without registration: " + name, test() {
+                const size = window.___statics.size;
+                let error;
+                try {register(name);
+                } catch (caught) {
+                    error = caught;
+                }
+                Assert.assertTrue(error instanceof Error);
+                Assert.assertEquals(size, window.___statics.size);
+                Assert.assertFalse(window.___statics.has(name));
+            }});
+
+        for (const value of [Object(Symbol()), "static", true, {}, []])
+            Test.create({name: "Only a primitive Symbol selects static registration: " + typeof value,
+                expected: TypeError, test() {
+                    Composer.customize("[data-invalid-marker]", value);
+                }});
+
+        Test.create({name: "Attribute selectors with functions remain ordinary callbacks", async test() {
+            const {element, name} = fixture("selector");
+            let calls = 0;
+            Composer.customize("[" + name + "]", () => calls++);
+            try {
+                Composer.render(element);
+                await delay();
+                Assert.assertTrue(calls > 0);
+                Assert.assertFalse(window.___statics.has(name));
+            } finally {
+                Composer.customize("[" + name + "]", null);
+            }
+        }});
+
+        Test.create({name: "Runtime registration restores changes, deletions and initially absent attributes", async test() {
+            const {element, name} = fixture("runtime");
+            register(name);
+            register(name + "-missing");
+            element.setAttribute(name, "changed");
+            element.setAttribute(name + "-missing", "added");
+            await delay();
+            Assert.assertEquals("initial", element.getAttribute(name));
+            Assert.assertFalse(element.hasAttribute(name + "-missing"));
+            element.removeAttribute(name);
+            await delay();
+            Assert.assertEquals("initial", element.getAttribute(name));
+        }});
+
+        Test.create({name: "New references capture current DOM state synchronously despite pending records", async test() {
+            const {element, name} = fixture("pending");
+            element.setAttribute(name, "current");
+            register(name);
+            Assert.assertEquals("current", metadata(element).statics[name]);
+            element.setAttribute(name, "later");
+            await delay();
+            Assert.assertEquals("current", element.getAttribute(name));
+        }});
+
+        Test.create({name: "Repeated registration retains references without another capture", async test() {
+            const {element, name} = fixture("repeat");
+            register(name);
+            element.setAttribute(name, "pending");
+            const getAttribute = element.getAttribute;
+            let reads = 0;
+            element.getAttribute = function(attribute) {
+                reads++;
+                return getAttribute.call(this, attribute);
+            };
+            try {
+                Composer.customize("[" + name.toUpperCase() + "]", Symbol());
+                register(name);
+                Assert.assertEquals(0, reads);
+            } finally {
+                element.getAttribute = getAttribute;
+            }
+            await delay();
+            Assert.assertEquals("initial", element.getAttribute(name));
+        }});
+
+        Test.create({name: "New and reinserted elements use fresh present and absent references", async test() {
+            const {element, name} = fixture("lifecycle");
+            register(name);
+            register(name + "-missing");
+            const child = document.createElement("span");
+            child.setAttribute(name, "child");
+            element.appendChild(child);
+            await delay();
+            child.removeAttribute(name);
+            child.setAttribute(name + "-missing", "added");
+            await delay();
+            Assert.assertEquals("child", child.getAttribute(name));
+            Assert.assertFalse(child.hasAttribute(name + "-missing"));
+            child.remove();
+            await delay();
+            child.setAttribute(name, "reinserted");
+            element.appendChild(child);
+            await delay();
+            child.setAttribute(name, "changed");
+            await delay();
+            Assert.assertEquals("reinserted", child.getAttribute(name));
+        }});
+
+        Test.create({name: "Rendered descendants below an unrendered ancestor are captured", async test() {
+            const {element, name} = fixture("nested");
+            const child = element.querySelector("span");
+            try {
+                Composer.render(child);
+                await delay();
+                register(name);
+                Assert.assertEquals("nested", metadata(child).statics[name]);
+                child.setAttribute(name, "changed");
+                await delay();
+                Assert.assertEquals("nested", child.getAttribute(name));
+            } finally {
+                Composer.customize("div[data-static-skip]", null);
+            }
+        }});
+
+        for (const initial of [true, false])
+            Test.create({name: "Expressions remain stored and renderer writes do not replace references: "
+                + (initial ? "initial registration" : "runtime registration"), async test() {
+                staticModel.value = "initial";
+                const {element, name} = fixture("expression-" + (initial ? "initial" : "runtime"));
+                if (!initial) {
+                    element.setAttribute(name, "current DOM");
+                    register(name);
+                }
+                const reference = initial ? "initial" : "current DOM";
+                const expression = metadata(element).expressions[name];
+                const reads = staticModel.reads;
+                register(name);
+                Assert.assertEquals(reads, staticModel.reads);
+                staticModel.value = "new model value";
+                Composer.render(element);
+                await delay();
+                Assert.assertEquals(reference, element.getAttribute(name));
+                Assert.assertSame(expression, metadata(element).expressions[name]);
+                Assert.assertTrue(staticModel.reads > reads);
+            }});
+
+        Test.create({name: "Initial expression absence remains absent after later renderer writes", async test() {
+            const {element, name} = fixture("absent");
+            Assert.assertFalse(element.hasAttribute(name));
+            staticModel.absent = "new value";
+            Composer.render(element);
+            await delay();
+            Assert.assertFalse(element.hasAttribute(name));
+        }});
+
+        Test.create({name: "Conditional outputs acquire fresh references on each initial rendering", async test() {
+            const {element, name} = fixture("conditional");
+            let child = element.querySelector("span");
+            Assert.assertEquals("first", child.getAttribute(name));
+            child.setAttribute(name, "changed");
+            await delay();
+            Assert.assertEquals("first", child.getAttribute(name));
+            staticModel.visible = false;
+            Composer.render(element);
+            await delay();
+            Assert.assertNull(element.querySelector("span"));
+            staticModel.visible = true;
+            staticModel.conditional = "second";
+            Composer.render(element);
+            await delay();
+            child = element.querySelector("span");
+            Assert.assertEquals("second", child.getAttribute(name));
+            child.setAttribute(name, "changed");
+            await delay();
+            Assert.assertEquals("second", child.getAttribute(name));
+        }});
+
+        Test.create({name: "Valid names overlapping object properties keep independent references", async test() {
+            const {element} = fixture("properties");
+            const names = ["__proto__", "constructor", "hasownproperty"];
+            names.forEach(name => element.setAttribute(name, "changed"));
+            await delay();
+            names.forEach(name => Assert.assertEquals(name, element.getAttribute(name)));
+        }});
+
+        Test.create({name: "Built-in controls are excluded without changing additional requirements", test() {
+            const size = window.___statics.size;
+            for (const name of ["id", "composite", "condition", "render"])
+                register(name);
+            Assert.assertEquals(size, window.___statics.size);
+        }});
+
+        Composer.listen(Composer.EVENT_RENDER_END, (event, element) => {
+            if (started || element !== document.body)
+                return;
+            started = true;
             Test.start();
         });
-
-        Test.create({test() {
-            const element = document.querySelector("#example");
-            Assert.assertEquals("initial", element.getAttribute("title1"));
-        }});
     </script>
   </head>
   <body>
-    <div id="example" composite title1="initial">Test</div>
+    <div id="selector" data-static-selector="initial"></div>
+    <div id="runtime" data-static-runtime="initial"></div>
+    <div id="pending" data-static-pending="initial"></div>
+    <div id="repeat" data-static-repeat="initial"></div>
+    <div id="lifecycle" data-static-lifecycle="initial"></div>
+    <div id="nested">
+      <div data-static-skip>
+        <span data-static-nested="nested"></span>
+      </div>
+    </div>
+    <div id="expression-initial" data-static-expression-initial="{{staticModel.counted}}"></div>
+    <div id="expression-runtime" data-static-expression-runtime="{{staticModel.counted}}"></div>
+    <div id="absent" data-static-absent="{{staticModel.absent}}"></div>
+    <div id="conditional">
+      <span condition="{{staticModel.visible}}" data-static-conditional="{{staticModel.conditional}}"></span>
+    </div>
+    <div id="properties" __proto__="__proto__" constructor="constructor"
+        hasownproperty="hasownproperty"></div>
   </body>
 </html>

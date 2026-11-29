@@ -20,7 +20,8 @@
     
         Test.activate();
         
-        Composer.customize("@ATTRIBUTES-STATICS", "href name pattern placeholder target type required");
+        ["href", "name", "pattern", "placeholder", "target", "type", "required"]
+            .forEach(name => Composer.customize("[" + name + "]", Symbol()));
 
         const EMAIL_PATTERN = "^[a-z0-9]+([\\w\\.\\-]*[a-z0-9])*@[a-z0-9]+([\\w\\.\\-]*[a-z0-9])*$";
         const EMAIL_MESSAGE = "Mandatory with a valid e-mail address."

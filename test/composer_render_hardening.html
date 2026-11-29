@@ -56,10 +56,8 @@
 
                 capture.snap(document.body.innerHTML);
 
-                Composer.customize("@ATTRIBUTES-STATICS", "namE src Type");
-                Composer.customize("@Attributes-Statics", "requireD");
-                Composer.customize("@ATTRIBUTES-statics", "Method action");
-                Composer.customize("@ATTRIBUTES-statics", "title1");
+                ["namE", "src", "Type", "requireD", "Method", "action", "title1"]
+                    .forEach(name => Composer.customize("[" + name + "]", Symbol()));
                 
                 document.querySelector("#loginA").setAttribute("method", "POST_AB");
                 document.querySelector("#loginA").setAttribute("action", "nix_AB");

@@ -35,6 +35,9 @@
 
     const PATTERN_EVENT = /^(?:test[A-Z][A-Za-z0-9]*|[a-z]+)$/;
 
+    const EVENT_ACTIVATED = "testActivated";
+    const EVENT_READY = "testReady";
+
     const EVENT_FINISH = "testFinish";
     const EVENT_INTERRUPT = "testInterrupt";
     const EVENT_PERFORM = "testPerform";
@@ -53,6 +56,7 @@
          */
         activate() {
             _activate();
+            window.Test.emit(EVENT_ACTIVATED);
         }
     });
 
@@ -75,6 +79,9 @@
             get PATTERN_EVENT() {return PATTERN_EVENT;},
 
             /** Constants of events */
+            get EVENT_ACTIVATED() {return EVENT_ACTIVATED;},
+            get EVENT_READY() {return EVENT_READY;},
+
             get EVENT_FINISH() {return EVENT_FINISH;},
             get EVENT_INTERRUPT() {return EVENT_INTERRUPT;},
             get EVENT_PERFORM() {return EVENT_PERFORM;},
@@ -119,7 +126,7 @@
             },
             
             /**
-             * Internal method to trigger an event. All callback functions for
+             * Emits an event. All callback functions for
              * this event are captured and delivered synchronously, including
              * nested events. Listener errors are reported asynchronously.
              * If the script is in a frame, the parent object is triggered after
@@ -128,7 +135,7 @@
              * @param {Object} status metadata object with information about the
              *     test execution
              */
-            fire(event, status) {
+            emit(event, status) {
                 event = (event || "").trim();
                 if (!event)
                     return;
@@ -160,7 +167,7 @@
                         () => callback(event, status)));
 
                 const context = parentContext("Test");
-                const forward = context && context.fire;
+                const forward = context && context.emit;
                 if (typeof forward === "function")
                     callbacks.push(() => forward.call(context, event, status));
                 for (const callback of callbacks)
@@ -169,7 +176,7 @@
                         Composer.asynchronous(() => {throw error;});
                     }
             },
-            
+
             /**
              * Creates and registers a test task. A test task is a function or
              * object with the required meta information for performing and a
@@ -372,7 +379,7 @@
 
                     if (!worker.started) {
                         worker.started = true;
-                        Test.fire(EVENT_START, createStatus(worker));
+                        Test.emit(EVENT_START, createStatus(worker));
                         if (!isCurrent()
                                 || worker.paused)
                             return;
@@ -403,7 +410,7 @@
                         if (typeof taskMeta.name === "string"
                                 && taskMeta.name.trim().length > 0)
                             worker.task.title += " " +taskMeta.name.replace(/[\x00-\x20]+/g, " ").trim();
-                        Test.fire(EVENT_PERFORM, createStatus(worker));
+                        Test.emit(EVENT_PERFORM, createStatus(worker));
                         scheduleTask(worker.task);
                         return;
                     }
@@ -411,10 +418,12 @@
                     window.clearInterval(worker.interval);
                     window.clearInterval(worker.timeout);
                     worker.finished = true;
-                    Test.fire(EVENT_FINISH, createStatus(worker));
+                    Test.emit(EVENT_FINISH, createStatus(worker));
                     if (_worker === worker)
                         _worker = undefined;
                 }, 25);
+
+                Test.emit(EVENT_READY, createStatus(worker));
             },
 
             /**
@@ -430,7 +439,7 @@
                         || worker.paused)
                     throw new Error("Suspend is not available"); 
                 worker.paused = true;
-                Test.fire(EVENT_SUSPEND, createStatus(worker));
+                Test.emit(EVENT_SUSPEND, createStatus(worker));
             },
             
             /** 
@@ -445,7 +454,7 @@
                         || !worker.paused)
                     throw new Error("Resume is not available"); 
                 worker.paused = false;
-                Test.fire(EVENT_RESUME, createStatus(worker));
+                Test.emit(EVENT_RESUME, createStatus(worker));
             },
             
             /**
@@ -467,7 +476,7 @@
                     worker.task.scheduled = false;
                 }
                 worker.queue.lock = false;
-                Test.fire(EVENT_INTERRUPT, createStatus(worker));
+                Test.emit(EVENT_INTERRUPT, createStatus(worker));
                 if (_worker === worker)
                     _worker = undefined;
             },
@@ -625,7 +634,7 @@
             if (task.error)
                 worker.queue.faults++;
             worker.queue.lock = false;
-            Test.fire(EVENT_RESPONSE, createStatus(worker));
+            Test.emit(EVENT_RESPONSE, createStatus(worker));
         };
 
         const taskTimeoutError = task =>

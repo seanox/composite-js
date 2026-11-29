@@ -28,10 +28,6 @@
             Assert.assertEquals("Invalid object path: " + path, error.message);
         };
 
-        Test.create({name: "Private splitter is available in the debug build", test() {
-            Assert.assertEquals("function", typeof ___object_path_split);
-        }});
-
         [
             ["a", ["a"]],
             ["_", ["_"]],

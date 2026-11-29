@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
         Test.activate();
@@ -11,12 +12,12 @@
         const runIsolated = (source, settle = 0) => new Promise((resolve, reject) => {
             const frame = document.createElement("iframe");
             const messages = [];
-            const originalFire = Test.fire;
-            Test.fire = () => {};
+            const originalEmit = Test.emit;
+            Test.emit = () => {};
             let finished = false;
             const timeout = window.setTimeout(() => {
                 window.removeEventListener("message", listener);
-                Test.fire = originalFire;
+                Test.emit = originalEmit;
                 frame.remove();
                 reject(new Error("Isolated test did not finish"));
             }, 5000);
@@ -32,7 +33,7 @@
                 window.clearTimeout(timeout);
                 window.setTimeout(() => {
                     window.removeEventListener("message", listener);
-                    Test.fire = originalFire;
+                    Test.emit = originalEmit;
                     frame.remove();
                     resolve(messages);
                 }, settle);

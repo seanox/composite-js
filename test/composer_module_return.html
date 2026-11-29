@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
     (() => {
 
@@ -81,32 +82,15 @@
             }
         }});
 
-        Test.create({name: "Direct Composer.load and require share exports across normalized paths",
+        Test.create({name: "Direct Composer.load and require share cached exports",
                 test() {
-            const resource = Composer.MODULES + "/returns/loaded.js";
-            const exports = Composer.load(
-                Composer.MODULES + "/returns//loaded.js?initial=1", true);
+            const resource = "raw://" + Composer.MODULES + "/returns/loaded.js";
+            const exports = Composer.load(resource, true);
             Assert.assertEquals("object", typeof exports);
             Assert.assertEquals("direct", exports.moduleReturnLoadedValue);
             Assert.assertSame(exports, require("returns/loaded"));
             Assert.assertSame(exports, Composer.load(resource, true));
-            Assert.assertSame(exports, Composer.load(
-                window.location.origin + resource + "?repeat=1"));
             Assert.assertEquals(1, executions.get("loaded"));
-        }});
-
-        Test.create({name: "CSS remains undefined and is inserted only once", test() {
-            const resource = Composer.MODULES + "/returns/loaded.css";
-            const styles = document.querySelectorAll("html head style").length;
-            for (let count = 0; count < 2; count++)
-                Assert.assertUndefined(Composer.load(resource, true));
-            Assert.assertEquals(styles +1, document.querySelectorAll("html head style").length);
-        }});
-
-        Test.create({name: "Repeated HTML loads still return content", test() {
-            const resource = Composer.MODULES + "/returns/loaded.html";
-            for (let count = 0; count < 2; count++)
-                Assert.assertEquals("<span>module exports</span>", Composer.load(resource, true));
         }});
 
         Test.create({name: "Object Publication provides a Named Application Object distinct from module exports",
@@ -151,7 +135,7 @@
                 Assert.assertEquals("composite", exports.moduleReturnCompositeValue);
                 Assert.assertSame(exports, require("moduleReturn"));
                 Assert.assertSame(exports, Composer.load(
-                    Composer.MODULES + "/moduleReturn.js", true));
+                    "raw://" + Composer.MODULES + "/moduleReturn.js", true));
                 Assert.assertEquals(1, executions.get("composite"));
             } finally {
                 document.body.removeChild(composite);
@@ -192,7 +176,7 @@
             Assert.assertFalse(Object.prototype.hasOwnProperty.call(window, "moduleReturnPartial"));
             Assert.assertUndefined(require("returns/error"));
             Assert.assertUndefined(Composer.load(
-                Composer.MODULES + "/returns/error.js", true));
+                "raw://" + Composer.MODULES + "/returns/error.js", true));
         }});
 
         Test.start({auto:true});

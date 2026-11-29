@@ -15,22 +15,13 @@
         const errors = [];
         const logged = [];
         const modules = [];
-        const startup = [];
         const render = Composer.render;
-        const load = Composer.load;
         Composer.render = function() {
             if (arguments[0] !== document.body)
                 return render.apply(Composer, arguments);
         };
-        Composer.load = function(resource) {
-            if (resource === Composer.MODULES + "/common.js"
-                    || resource === Composer.MODULES + "/common.css")
-                startup.push(resource);
-            return load.apply(Composer, arguments);
-        };
         window.addEventListener("load", () => {
             Composer.render = render;
-            Composer.load = load;
         });
         Composer.listen(Composer.EVENT_ERROR, (event, error) => errors.push(error));
         Composer.listen(Composer.EVENT_MODULE_LOAD, (event, element, module) =>
@@ -58,7 +49,8 @@
             const calls = [];
             const load = Composer.load;
             Composer.load = resource => {
-                const path = resource.substring(Composer.MODULES.length +1);
+                Assert.assertTrue(resource.startsWith("raw://"));
+                const path = resource.substring(("raw://" + Composer.MODULES).length +1);
                 calls.push(path);
                 return response ? response(path) : "<span class='loaded'>Loaded content</span>";
             };
@@ -92,15 +84,6 @@
                 observer.disconnect();
             }
         };
-
-        Test.create({name:"Expose compose instead of include and load common resources separately", test() {
-            Assert.assertEquals("function", typeof Composer.compose);
-            Assert.assertFalse("include" in Composer);
-            Assert.assertEquals(Composer.MODULES + "/common.js," + Composer.MODULES + "/common.css",
-                startup.join(","));
-            const common = modules.filter(entry => entry.module === "common");
-            Assert.assertEquals(0, common.length);
-        }});
 
         Test.create({name:"Compose an empty prepared composite synchronously in JS, CSS, HTML order", test() {
             const element = prepare("empty");

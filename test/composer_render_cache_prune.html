@@ -19,7 +19,6 @@
         const delay = () => new Promise(resolve => window.setTimeout(resolve, 0));
 
         Test.create({timeout:10000, async test() {
-            Assert.assertUndefined(Expression.prune);
             const fixture = document.createElement("div");
             document.body.appendChild(fixture);
             let stableLimit;

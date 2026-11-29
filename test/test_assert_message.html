@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
         Test.activate();
@@ -33,7 +34,7 @@
         });
         const captureMonitorError = message => {
             const index = monitorErrors.length;
-            Test.fire(Test.EVENT_RESPONSE, {
+            Test.emit(Test.EVENT_RESPONSE, {
                 task: {
                     title: "#monitor",
                     timing: Date.now(),

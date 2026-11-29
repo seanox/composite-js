@@ -4,16 +4,31 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
+        let activated;
+        window.addEventListener("testActivated", event => activated = event.type);
         Test.activate();
 
         const collector = [];
+        let readyEvent;
+        let readyWindowEvent;
+        let readyStatus;
+        let readyMonitorStatus;
+
+        Test.listen(Test.EVENT_READY, (event, status) => {
+            readyEvent = event;
+            readyStatus = status;
+        });
+        window.addEventListener(Test.EVENT_READY, event =>
+            readyWindowEvent = event.type, {once:true});
 
         [
             Test.EVENT_FINISH,
             Test.EVENT_INTERRUPT,
             Test.EVENT_PERFORM,
+            Test.EVENT_READY,
             Test.EVENT_RESPONSE,
             Test.EVENT_RESUME,
             Test.EVENT_START,
@@ -30,8 +45,16 @@
         });
 
         Test.create({test() {
+            Assert.assertEquals("testActivated", Test.EVENT_ACTIVATED);
+            Assert.assertEquals(Test.EVENT_ACTIVATED, activated);
+            Assert.assertEquals("testReady", Test.EVENT_READY);
+            Assert.assertEquals(Test.EVENT_READY, readyEvent);
+            Assert.assertEquals(Test.EVENT_READY, readyWindowEvent);
+            Assert.assertTrue(readyStatus.queue.size > 0);
+            Assert.assertTrue(readyMonitorStatus === readyStatus);
             Assert.assertTrue(Test.EVENT_FINISH === "testFinish");
             Assert.assertTrue(Test.PATTERN_EVENT.test(Test.EVENT_FINISH));
+            Assert.assertTrue(Test.PATTERN_EVENT.test(Test.EVENT_READY));
             Assert.assertTrue(Test.PATTERN_EVENT.test("probe"));
         }});
 
@@ -40,7 +63,7 @@
             Assert.assertFalse(Test.PATTERN_EVENT.test("9robe"));
         }});
 
-        // Errors in the listen/fire method must not prevent the following
+        // Errors in the listen/emit method must not prevent the following
         // events from being triggered.
         Test.listen("testTestEvent", () => {
             collector.push("test-A");
@@ -63,7 +86,7 @@
         });
 
         Test.create({test() {
-            Test.fire("testTestEvent");
+            Test.emit("testTestEvent");
             console.debug(collector.join("\n"));
             const expected = document.querySelector("script[type='text/test']")
                 .textContent.trim().split(/\r?\n/).map(line => line.trim()).join("\n");
@@ -115,9 +138,15 @@
             }
         }});
 
-        Test.start({auto:true});
+        Test.start({auto:true, monitor:{
+            ready(status) {
+                readyMonitorStatus = status;
+            }
+        }});
     </script>
     <script type="text/test">
+      window testReady
+      test testReady
       window testStart
       test testStart
       window testPerform

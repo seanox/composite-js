@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script src="assets/capture.js"></script>
     <script type="text/javascript">
     
@@ -129,11 +130,11 @@
         }});
 
         Test.create({test() {
-            Assert.assertEquals(undefined, Composer.load(Composer.MODULES + "/io/moduleE.js"));
+            Assert.assertEquals(undefined, Composer.load("raw://" + Composer.MODULES + "/io/moduleE.js"));
         }});
 
         Test.create({test() {
-            Assert.assertEquals(undefined, Composer.load(Composer.MODULES + "/io/moduleY.js"));
+            Assert.assertEquals(undefined, Composer.load("raw://" + Composer.MODULES + "/io/moduleY.js"));
         }});
 
         Test.create({test() {
@@ -185,8 +186,6 @@
         const _error_collector = [];
     </script>
     <script type="text/test">
-      /modules/common.js 200 X
-      /modules/common.css 200 X
       /resources/import_a.htmlx 200 X
       /resources/import_b.htmlx 200 X
       /resources/import_c.htmlx 200 X

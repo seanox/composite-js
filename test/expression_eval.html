@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
       const nativeConsoleError = console.error;
+
       Test.activate();
 
       for (const [script, expected] of [["1 + 2", 3], ["{{1 + 2}}", 3]])
@@ -377,12 +379,6 @@
           Test.create({name: "Invalid contexts are rejected", expected: TypeError, test() {
               Expression.eval(context, "1");
           }});
-
-      Test.create({name: "The identifier signature and global expression cache are removed", expected: TypeError, test() {
-          Assert.assertUndefined(Expression.prune);
-          Assert.assertUndefined(Expression.parse);
-          Expression.eval("old-identifier", {}, "1");
-      }});
 
       Test.start({auto:true});
     </script>

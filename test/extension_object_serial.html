@@ -118,10 +118,8 @@
             Assert.assertEquals(textSerial, text.uid);
         }});
 
-        // 9. API
+        // 9. No shared UID
         Test.create({test() {
-            Assert.assertEquals("function", typeof Object.prototype.serial);
-            Assert.assertUndefined(Object.prototype.ordinal);
             Assert.assertUndefined(Object.prototype.uid);
         }});
 

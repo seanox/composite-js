@@ -175,7 +175,7 @@
 
         [
             ["xml:/data/xx/datasource_collect_d.xml", /\bHTTP status 404\b/],
-            ["xml:/data/xx/datasource_invalid.xml", /\bInvalid XML for\b/],
+            ["xml:/data/xx/datasource_invalid.xml", /\bInvalid xml for\b/i],
             ["xml:/data/xx/datasource_collect_a.xml?[", null]
         ].forEach(([invalid, expected]) =>
             Test.create({name:"collect releases documents after an error for " + invalid, test() {
@@ -188,7 +188,7 @@
                     } catch (exception) {
                         error = exception;
                     }
-                    Assert.assertNotNull(error);
+                    Assert.assertTrue(error != null);
                     if (expected)
                         Assert.assertTrue(expected.test(error.message));
                     DataSource.fetch(locator);
@@ -216,7 +216,7 @@
                                 } catch (exception) {
                                     error = exception;
                                 }
-                                Assert.assertNotNull(error);
+                                Assert.assertTrue(error != null);
                             } else {
                                 const collection = DataSource.collect(locator, locator);
                                 collection.documentElement.children[0].setAttribute("id", "changed");

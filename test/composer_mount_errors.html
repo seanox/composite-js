@@ -47,14 +47,6 @@
             errors.length = logged.length = mounts.length = renders.length = 0;
             return fixture;
         };
-        const invoke = operation => {
-            let escaped = false;
-            try {operation();
-            } catch (error) {
-                escaped = true;
-            }
-            Assert.assertFalse("Mount failures must be reported without escaping", escaped);
-        };
         const assertReported = failure => {
             Assert.assertEquals(1, errors.length);
             Assert.assertEquals(failure, errors[0]);
@@ -76,7 +68,7 @@
             const observer = new MutationObserver(() => {});
             observer.observe(bad, {attributes:true, childList:true, characterData:true, subtree:true});
             try {
-                invoke(() => Composer.mount(bad));
+                Composer.mount(bad);
                 assertReported(failure);
                 Assert.assertEquals(content, bad.innerHTML);
                 Assert.assertEquals(child, bad.firstChild);
@@ -136,11 +128,11 @@
             });
             const selector = ".mount-target-" + mode;
             if (mode === "selector") {
-                invoke(() => Composer.mount(selector));
+                Composer.mount(selector);
                 Assert.assertEquals(1, mounts.length);
                 Assert.assertEquals(selector, mounts[0]);
             } else {
-                invoke(() => Composer.render(fixture));
+                Composer.render(fixture);
                 Assert.assertTrue(renders.includes(fixture));
                 Assert.assertTrue(mounts.includes(bad));
                 Assert.assertTrue(mounts.includes(brokenValue));
@@ -184,7 +176,7 @@
                 return addEventListener.call(this, event, listener);
             };
             try {
-                invoke(() => Composer.mount(bad));
+                Composer.mount(bad);
                 assertReported(failure);
                 Assert.assertEquals(child, bad.firstChild);
                 bad.dispatchEvent(new MouseEvent("click", {cancelable:true}));
@@ -244,7 +236,7 @@
 
         Test.create({name:"Report invalid selectors and release the lock for later requests", test() {
             const fixture = prepare("MountErrorsInvalid@mountErrors", {laterInvalid:"Later"});
-            invoke(() => Composer.mount("["));
+            Composer.mount("[");
             Assert.assertEquals(1, errors.length);
             Assert.assertEquals("SyntaxError", errors[0].name);
             Assert.assertEquals(1, logged.length);

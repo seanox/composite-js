@@ -230,6 +230,7 @@ const main = async ({config, runtime, serverFactory = createServer} = {}) => {
         console.info(`[${config.engine}] Coverage for: ${coverageFile}`);
 
     const results = [];
+    const coverageReports = [];
     try {
         const server = `${config.server.protocol}://${config.server.address}:${config.server.port}`;
         const browser = await engines[config.engine].launch({
@@ -270,10 +271,10 @@ const main = async ({config, runtime, serverFactory = createServer} = {}) => {
             try {
                 const markdownFile = await coverageRecorder.exportMarkdown();
                 if (markdownFile)
-                    console.info(`[${config.engine}] Coverage report: ${markdownFile}`);
+                    coverageReports.push(markdownFile);
                 const lcovFile = await coverageRecorder.exportLcov();
                 if (lcovFile)
-                    console.info(`[${config.engine}] Coverage report: ${lcovFile}`);
+                    coverageReports.push(lcovFile);
             } catch (error) {
                 results.push({
                     engine: config.engine,
@@ -286,6 +287,8 @@ const main = async ({config, runtime, serverFactory = createServer} = {}) => {
         const failures = results.filter(result => result.status === "failed").length;
         const channel = failures ? console.error : console.log;
         channel(`[${config.engine}] Finished: ${results.length -failures} passed, ${failures} failed`);
+        for (const report of coverageReports)
+            console.info(`[${config.engine}] Coverage report: ${report}`);
     } finally {
         if (server && server.listening)
             await new Promise((resolve, reject) => {

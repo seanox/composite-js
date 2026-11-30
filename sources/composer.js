@@ -159,8 +159,11 @@
      */
     const PATTERN_ELEMENT_ID = /^([_a-z]\w*)(?::(\w+(?::\w+)*))?(?:#(\w+))?(?:@([_a-z]\w*(?::[_a-z]\w*)*))?$/i;
 
-    /** Pattern for a scope (custom tag, based on a word) */
-    const PATTERN_CUSTOMIZE_SCOPE = /^[a-z]([\w-]*\w)?$/i;
+    /** Pattern for a custom tag, based on a word */
+    const PATTERN_CUSTOMIZE_TAG = /^[a-z]([\w-]*\w)?$/i;
+
+    /** Pattern for a static attribute registration key */
+    const PATTERN_CUSTOMIZE_ATTRIBUTE = /^\[([^\s[\]=]+)\]$/;
 
     /** Constants of events for changes at the DOM */
     const EVENT_DOM_ADDED = "composerDomAdded";
@@ -308,7 +311,6 @@
         get PATTERN_SCRIPT() {return PATTERN_SCRIPT;},
         get PATTERN_COMPOSITE_SCRIPT() {return PATTERN_COMPOSITE_SCRIPT;},
         get PATTERN_COMPOSITE_ID() {return PATTERN_COMPOSITE_ID;},
-        get PATTERN_CUSTOMIZE_SCOPE() {return PATTERN_CUSTOMIZE_SCOPE;},
 
         get EVENT_DOM_ADDED() {return EVENT_DOM_ADDED;},
         get EVENT_DOM_REMOVED() {return EVENT_DOM_REMOVED;},
@@ -540,7 +542,7 @@
 
             // Validation requires an active composite binding.
             // Unbound elements are ignored.
-            const serial = selector.uid;
+            const serial = Object.prototype.serial.call(selector, false);
             const object = _render_meta.get(serial);
             if (!object)
                 return;
@@ -792,7 +794,7 @@
                 if (_mount_elements.has(selector))
                     return;
 
-                const object = _render_meta.get(selector.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(selector, false));
                 
                 // Objects that were not rendered should not be mounted. This
                 // can happen if new DOM elements are created during rendering
@@ -1079,87 +1081,74 @@
          * 
          *     Composer.customize(function(element) {...});
          *     
-         *     Configuration
+         *     Static Attributes
          *     ---
-         * The customize method also supports the configuration of the Composer.
-         * For this purpose, the parameter and the value are passed.
-         * 
-         *     Composer.customize(parameter:string, value);
+         * A primitive Symbol as the second argument identifies an additional
+         * static attribute registration. Its identity and description are not
+         * interpreted. The trimmed key must match /^\[([^\s[\]=]+)\]$/.
+         * Unsupported keys are skipped with console.warn and do not fall back
+         * to callback processing. Matching names are validated as DOM attribute
+         * names and normalized to lowercase. Composer controls are excluded.
          *
-         * Parameters start with @ in difference to Interceptor/Selector/Tag.
+         *     Composer.customize("[name]", Symbol());
+         *     Composer.customize("[type]", Symbol());
          *
-         *     @ATTRIBUTES-STATICS
-         * Static attributes are a component of the markup hardening.
-         * These attributes are observed by the renderer and manipulation is
-         * made more difficult by restoring the original value. As value one or
-         * more attributes separated by spaces are expected. The method can be
-         * called several times. This has a cumulative effect and the attributes
-         * are collected. It is not possible to remove attributes.    
-         * 
-         *     Composer.customize("@ATTRIBUTES-STATICS", "...");
+         * Names are collected globally and cumulatively across modules.
+         * Duplicate registrations preserve references without another capture.
+         * Removing or replacing the additional static set is not supported.
+         * A function as the second argument remains a normal tag/selector
+         * callback, even when the key is an attribute selector.
+         *
+         * New registrations synchronously capture current values or absence
+         * on rendered elements, even with pending observer records. New
+         * elements capture references after initial attribute rendering.
+         * Expressions remain stored and can write values on regular renders;
+         * the observer restores these writes to the captured reference too.
+         * An absent reference removes an added attribute rather than writing
+         * "null". Restoration is asynchronous and is not a security boundary.
          *     
          * @param {...*} variants Variants for customization
          * @throws {Error} In following cases:
          *     - Scope is not valid or is not supported
          *     - Callback function is not implemented correctly
+         *     - A matching static key contains an invalid DOM attribute name
          */
         customize(...variants) {
             
-            let scope;
-            if (variants.length > 0)
-                scope = variants[0];
-
-            // STATIC is used to define protected attributes in the markup.
-            // Markup hardening makes attribute manipulation at the runtime more
-            // difficult. At runtime, additional attributes can be declared as
-            // static. However, this function is not cheap, since the values of
-            // the attributes used at that time must be determined for all
-            // elements to be restored, for which purpose the complete DOM is
-            // analyzed (full DOM scan). The composite-specific static
-            // attributes (PATTERN_ATTRIBUTE_ACCEPT) are excluded from this
-            // function because they are already actively monitored by the
-            // MutationObserver.
-            if (typeof scope === "string"
-                    && variants.length > 1
-                    && typeof variants[1] === "string"
-                    && scope.match(/^@ATTRIBUTES-STATICS$/i)) {
-                const changes = [];
-                const statics = (variants[1] || "").trim().split(/\s+/);
-                statics.forEach((entry) => {
-                    entry = entry.toLowerCase();
-                    if (!_statics.has(entry)
-                            && !entry.match(PATTERN_ATTRIBUTE_ACCEPT)) {
-                        _statics.add(entry);
-                        changes.push(entry); 
-                    }
-                });
-                const scanning = (element) => {
-                    if (!(element instanceof Element))
-                        return;
-                    const object = _render_meta.get(element.uid);
-                    if (!object)
-                        return;
-                    changes.forEach((attribute) => {
-                        object.statics = object.statics || {};
-                        if (object.statics.hasOwnProperty(attribute)
-                                && object.statics[attribute] !== undefined)
-                            return;
-                        if (element.hasAttribute(attribute))
-                            object.statics[attribute] = element.getAttribute(attribute);
-                        else object.statics[attribute] = null;
-                    });
-                    Array.from(element.childNodes).forEach((node) =>
-                        scanning(node));
-                };
-                scanning(document.body);
+            // Nullable callbacks use the one-string signature; their original
+            // values are retained for the existing callback behavior.
+            const values = variants.slice(0, 2);
+            if (typeof values[0] === "string"
+                    && values.length > 1
+                    && (values[1] === null
+                            || values[1] === undefined))
+                values.pop();
+            let {scope, callback, interceptor} = Arguments.bind(values, [
+                {scope: [String]},
+                {interceptor: [Function]},
+                {scope: [String], callback: [Function, Symbol]}
+            ]);
+            if (interceptor) {
+                _interceptors.add(interceptor);
                 return;
             }
-            
-            // If only one argument of type function is passed, the method is
-            // registered as an interceptor.
-            if (typeof scope === "function"
-                    && variants.length === 1) {
-                _interceptors.add(scope);
+            scope = scope.trim();
+            if (typeof callback === "symbol") {
+                const match = scope.match(PATTERN_CUSTOMIZE_ATTRIBUTE);
+                if (!match) {
+                    console.warn("Ignore unsupported static attribute: " + scope);
+                    return;
+                }
+                const attribute = match[1].toLowerCase();
+                document.createAttribute(attribute);
+                if (_statics.has(attribute) || attribute.match(PATTERN_ATTRIBUTE_ACCEPT))
+                    return;
+                _statics.add(attribute);
+                const attributes = new Set([attribute]);
+                _render_meta.forEach((object) => {
+                    if (object && object.element instanceof Element)
+                        _render_attribute_statics(object.element, object, attributes);
+                });
                 return;
             }
 
@@ -1168,18 +1157,12 @@
             // this function, the tag name and the render functions are
             // registered and a RegExp will be created so that the custom tags
             // can be found faster.
-            if (typeof scope !== "string")
-                throw new TypeError("Invalid scope: " + typeof scope);
-            const callback = variants.length > 1 ? variants[1] : null;
-            if (typeof callback !== "function"
-                    && callback !== null
-                    && callback !== undefined)
-                throw new TypeError("Invalid callback: " + typeof callback);
-            scope = scope.trim();
+            if (values.length === 1)
+                callback = variants.length > 1 ? variants[1] : null;
             if (scope.length <= 0)
                 throw new Error("Invalid scope");
                 
-            if (scope.match(PATTERN_CUSTOMIZE_SCOPE)) {
+            if (scope.match(PATTERN_CUSTOMIZE_TAG)) {
                 if (callback === null)
                     _macros.delete(scope.toLowerCase());
                 else _macros.set(scope.toLowerCase(), callback);
@@ -1397,6 +1380,7 @@
                 _render_attribute_interval(selector, object);
                 _render_attribute_iterate(selector, object, lock);
                 _render_attribute_value(selector, object);
+                _render_attribute_statics(selector, object);
                 _render_element_script(selector);
                 _render_element_children(selector, object, lock);
 
@@ -1606,7 +1590,7 @@
                         || selector.nodeName.match(PATTERN_ELEMENT_IGNORE)
                         || _render_element_ignore(selector))
                     return;
-                const object = _render_meta.get(selector.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(selector, false));
                 if (!object
                         || !object.attributes.hasOwnProperty(ATTRIBUTE_COMPOSITE))
                     return;
@@ -1649,9 +1633,8 @@
 
     /**
      * Set of attributes to be hardened.
-     * Attribute hardening is part of the security concept and is intended to
-     * make runtime manipulation of the markup more difficult. It monitors
-     * attributes and reverts any changes. The list is initially empty because
+     * Attribute hardening asynchronously restores changes; it is not a
+     * security boundary. The set is initially empty because
      * the required policies and rules are highly application-specific. 
      * 
      * The following attributes are recommended:
@@ -2123,7 +2106,7 @@
      * @returns {boolean} true if the node is contained in an ignored element
      */
     const _render_element_ignore = (node) =>
-        Boolean(node && (_render_meta.get(node.uid) === null
+        Boolean(node && (_render_meta.get(Object.prototype.serial.call(node, false)) === null
             || node.parentNode && (PATTERN_ELEMENT_IGNORE.test(node.parentNode.nodeName)
                 || _render_element_ignore(node.parentNode))));
 
@@ -2159,8 +2142,8 @@
 
     /**
      * Analyses the attributes of an element initially. Attributes containing an
-     * expression, attribute directives, attributes relevant for the rendering
-     * and static attributes are cached in the metadata object.
+     * expression, attribute directives and attributes relevant for the rendering
+     * are cached in the metadata object.
      * @param {Element} selector Element to be rendered
      * @param {object} object Metadata object of the element
      */
@@ -2172,31 +2155,28 @@
                 attribute.value = attribute.value.trim();
             if (attribute.value.match(PATTERN_EXPRESSION_CONTAINS)
                     || directive
-                    || attribute.name.match(PATTERN_ATTRIBUTE_ACCEPT)
-                    || _statics.has(attribute.name)) {
+                    || attribute.name.match(PATTERN_ATTRIBUTE_ACCEPT)) {
 
                 // Remove all internal attributes but not the statics. Static
                 // attributes are still used in the markup or for the rendering.
                 if (attribute.name.match(PATTERN_ATTRIBUTE_ACCEPT)
                         && !attribute.name.match(PATTERN_ATTRIBUTE_STATIC)
-                        && !_statics.has(attribute.name)
                         && attribute.name !== ATTRIBUTE_RELEASE)
                     selector.removeAttribute(attribute.name);
 
                 object.attributes[attribute.name] = attribute.value;
                 object.expressions[attribute.name] = _expression_parse(attribute.value);
 
-                // Special case: ATTRIBUTE_ID, ATTRIBUTE_EVENTS and the static
-                // attributes. The first two are used initially for the object
-                // and event binding, the static attributes for markup
+                // Special case: ATTRIBUTE_ID, ATTRIBUTE_EVENTS and the built-in
+                // static attributes. The first two are used initially for the
+                // object and event binding, the static attributes for markup
                 // hardening. Expressions are supported for these attributes,
                 // but are only resolved initially during the first rendering.
 
                 if (attribute.value.match(PATTERN_EXPRESSION_CONTAINS)
                         && (attribute.name.match(PATTERN_ATTRIBUTE_STATIC)
                                 || attribute.name === ATTRIBUTE_ID
-                                || attribute.name === ATTRIBUTE_EVENTS
-                                || _statics.has(attribute.name)))
+                                || attribute.name === ATTRIBUTE_EVENTS))
                     attribute.value = _expression_eval(object.expressions[attribute.name],
                         EXPRESSION_TYPE_INTERPOLATION).result;
 
@@ -2208,21 +2188,31 @@
                         || attribute.name === ATTRIBUTE_EVENTS)
                     object.attributes[attribute.name] = attribute.value;
 
-                // The initial value of the static attribute is registered for
-                // the restore. This is a part of the markup hardening of the
-                // MutationObserver.
-                object.statics = object.statics || {};
-                if (_statics.has(attribute.name))
-                    object.statics[attribute.name] = attribute.value;
-
                 // The result of the expression must be written back to the
                 // static attributes.
                 if (attribute.name.match(PATTERN_ATTRIBUTE_STATIC)
                         || attribute.name === ATTRIBUTE_ID
-                        || attribute.name === ATTRIBUTE_EVENTS
-                        || _statics.has(attribute.name))
+                        || attribute.name === ATTRIBUTE_EVENTS)
                     selector.setAttribute(attribute.name, attribute.value);
             }
+        });
+    };
+
+    /**
+     * Captures missing static references after initial attribute rendering,
+     * or synchronously when a new static attribute is registered.
+     * @param {Element} selector Rendered element
+     * @param {object} object Metadata object of the element
+     * @param {Set} attributes Additional attributes to capture
+     */
+    const _render_attribute_statics = (selector, object, attributes = _statics) => {
+        if (!attributes.size)
+            return;
+        object.statics = object.statics
+            || Object.create(null);
+        attributes.forEach((attribute) => {
+            if (!Object.prototype.hasOwnProperty.call(object.statics, attribute))
+                object.statics[attribute] = selector.getAttribute(attribute);
         });
     };
 
@@ -3036,7 +3026,7 @@
             // but undocking is not performed without the matching
             // metadata object.
 
-            const serial = node.uid;
+            const serial = Object.prototype.serial.call(node, false);
             if (serial === undefined)
                 return;
             const object = _render_meta.get(serial);
@@ -3084,7 +3074,7 @@
                 if (_render_meta.size <= 0)
                     return;
 
-                const object = _render_meta.get(record.target.uid);
+                const object = _render_meta.get(Object.prototype.serial.call(record.target, false));
                 
                 // Text changes are only monitored at text nodes with expression.
                 // Manipulations are corrected/restored.
@@ -3124,8 +3114,9 @@
                     } else if (_statics.has(attribute)) {
                         // Same restore logic, but for the attributes that were
                         // declared as static at runtime.
-                        object.statics = object.statics || {};
-                        if (!object.statics.hasOwnProperty(attribute)) {
+                        if (!object.statics
+                                || !Object.prototype.hasOwnProperty.call(object.statics, attribute)
+                                || object.statics[attribute] === null) {
                             if (record.target.hasAttribute(attribute))
                                 record.target.removeAttribute(attribute);
                         } else {
@@ -3186,7 +3177,7 @@
                         || (node instanceof Node
                                 && node.nodeType === Node.TEXT_NODE)))
                     return;
-                if (_render_meta.has(node.uid))
+                if (_render_meta.has(Object.prototype.serial.call(node, false)))
                     return;
                 if (!document.body.contains(node))
                     return;

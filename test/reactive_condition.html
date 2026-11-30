@@ -552,17 +552,17 @@
     <div id="_condition" condition="{{modelA.valueA :eq 123}}">
       _{{modelA["counter"]}}_ / _{{modelA.counter}}_
       {{_condition}}
-      {{_condition.uid}}
+      {{_condition.serial(false)}}
       {{_condition.serial()}}
       <!--
         Creates an infinite loop during rendering and must be caught in code.
         But it is not a bug in composite-js!
       -->
-      {{modelA.count(_condition.uid)}}
+      {{modelA.count(_condition.serial(false))}}
       <button id="button@modelA" event="click">
         {{modelA.button.ticks}}
         {{window["button@modelA"]}}
-        {{window["button@modelA"].uid}}
+        {{window["button@modelA"].serial(false)}}
         {{window["button@modelA"].serial()}}
         <!--
           Creates an infinite loop during rendering and must be caught in code.

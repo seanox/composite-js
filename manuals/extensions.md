@@ -64,6 +64,7 @@ not converted, and a type mismatch does not fall back to a shorter signature.
 | Allowed type                                    | Accepted values                                                           |
 |-------------------------------------------------|---------------------------------------------------------------------------|
 | `String`, `Number`, `Boolean`                   | Corresponding primitives, including `NaN` for `Number`; not boxed values. |
+| `Symbol`                                        | Primitive symbols, including `Symbol.for(...)` values; not boxed values.  |
 | `Function`                                      | Functions.                                                                |
 | `Object`                                        | Non-null objects, including arrays; not functions.                        |
 | Other types, such as `Array`, `Date`, `Element` | Values accepted by `instanceof` for that type.                            |
@@ -127,25 +128,36 @@ Well-formed `\u{...}` escapes with code points above U+10FFFF throw
 `RangeError`. Native access and assignment errors propagate.
 
 ### Object.prototype.serial
-Returns the object's `uid`. If it is `undefined`, creates a numeric runtime
-identifier. The new property is non-enumerable, non-writable and
-non-configurable.
+Returns a positive numeric object identifier, unique within the current runtime
+instance. Identifiers are not persistent or cross-window application IDs.
 
-Existing values other than `undefined`, including inherited values, are returned
-unchanged; their uniqueness and immutability are not enforced. Native errors
-propagate, for example when adding `uid` to a frozen or sealed object.
+The method supports objects, arrays, functions and DOM nodes.
 
 ```javascript
 const object1 = {};
 const object2 = {};
 
-object1.serial() != object2.serial();
-
-const element1 = document.createElement("a");
-const element2 = element1.cloneNode(true);
-
-element1.serial() != element2.serial();
+object1.serial(false);
+// undefined; no identifier created
+const serial = object1.serial();
+object1.serial() === serial;
+// true: stable identifier
+object1.serial(false) === serial;
+// true: existing identifier
+object1.serial() !== object2.serial();
+// true: distinct objects
 ```
+
+Objects created with `Object.create` and copies made with `Object.assign` or
+`cloneNode` receive their own identifiers when first identified. For Reactive
+proxies, the identifier of the underlying object is used.
+
+Create an identifier before freezing, sealing or preventing extensions. Existing
+identifiers remain usable afterward.
+
+Creating a missing identifier on a non-extensible object throws `TypeError`.
+Invalid receivers or arguments other than a boolean or `undefined` also throw
+`TypeError`. Native errors propagate unchanged.
 
 ### Object.lookup
 Resolves an [Object path](#object-path) without changing the tree. The end value

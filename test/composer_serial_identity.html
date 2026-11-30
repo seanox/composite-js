@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script src="composite-js-debug-testing.js"></script>
+    <script src="assets/suite.js"></script>
+    <script>
+
+        Test.activate();
+
+        const identityModel = {value: "A"}.reactive();
+        const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+        const foreignNode = (uid, inherited) => {
+            const node = document.createElement("div");
+            if (inherited)
+                Object.setPrototypeOf(node, Object.create(Object.getPrototypeOf(node), {
+                    uid: {value: uid}
+                }));
+            else Object.defineProperty(node, "uid", {value: uid});
+            return node;
+        };
+
+        for (const inherited of [false, true]) {
+            Test.create({name: `Application uid does not share rendering metadata: inherited=${inherited}`,
+                async test() {
+                    const owner = document.getElementById("identityOwner");
+                    const ownerSerial = owner.serial(false);
+                    const node = foreignNode(ownerSerial, inherited);
+                    node.textContent = "{{'independent'}}";
+                    document.body.appendChild(node);
+                    await settle();
+
+                    const serial = node.serial(false);
+                    Assert.assertNotUndefined(serial);
+                    Assert.assertNotEquals(ownerSerial, serial);
+                    Assert.assertEquals(ownerSerial, node.uid);
+                    Assert.assertEquals("independent", node.textContent);
+                    Assert.assertSame(owner, ___render_meta.get(ownerSerial).element);
+                    Assert.assertSame(node, ___render_meta.get(serial).element);
+                    node.remove();
+                    await settle();
+                    Assert.assertFalse(___render_meta.has(serial));
+                    Assert.assertTrue(___render_meta.has(ownerSerial));
+                }});
+
+            Test.create({name: `Unregistered nodes cannot alias metadata: inherited=${inherited}`,
+                async test() {
+                    const owner = document.getElementById("identityOwner");
+                    const ownerSerial = owner.serial(false);
+                    const metadata = ___render_meta.get(ownerSerial);
+                    const node = foreignNode(ownerSerial, inherited);
+                    Composer.validate(node);
+                    Composer.mount(node);
+                    Assert.assertFalse(___mount_elements.has(node));
+
+                    document.body.appendChild(node);
+                    node.remove();
+                    await settle();
+                    Assert.assertSame(metadata, ___render_meta.get(ownerSerial));
+                    Assert.assertEquals("owner", owner.textContent);
+                    Assert.assertUndefined(node.serial(false));
+                }});
+
+            Test.create({name: `Foreign uid cannot release another node's subscriptions: inherited=${inherited}`,
+                async test() {
+                    const output = document.getElementById("identityRecipient");
+                    const recipient = Array.from(output.childNodes)
+                        .find(node => node.textContent === identityModel.value);
+                    const serial = recipient.serial();
+                    Assert.assertTrue(___shadow.has(serial));
+                    const recipients = Array.from(___shadow.get(serial));
+                    const node = foreignNode(serial, inherited);
+
+                    Composer.emit(Composer.EVENT_DOM_REMOVED, [node]);
+                    Assert.assertTrue(___shadow.has(serial));
+                    Assert.assertTrue(recipients.every(entries => entries.has(serial)));
+                    Assert.assertUndefined(node.serial(false));
+
+                    identityModel.value += "B";
+                    await settle();
+                    Assert.assertEquals(identityModel.value, output.textContent);
+                }});
+        }
+
+        Test.create({name: "Identity sequence stops before numeric precision is lost", test() {
+            const previous = ___sequence.value;
+            try {
+                ___sequence.value = Number.MAX_SAFE_INTEGER - 1;
+                const object = {};
+                Assert.assertEquals(Number.MAX_SAFE_INTEGER, object.serial());
+                Assert.assertEquals(Number.MAX_SAFE_INTEGER, object.serial(false));
+                Assert.assertUndefined(({}).serial(false));
+                let failure;
+                try {({}).serial();
+                } catch (error) {
+                    failure = error;
+                }
+                Assert.assertTrue(failure instanceof RangeError);
+                Assert.assertEquals(Number.MAX_SAFE_INTEGER, object.serial());
+            } finally {
+                ___sequence.value = previous;
+            }
+        }});
+
+        Test.start({auto: true});
+    </script>
+  </head>
+  <body>
+    <div id="identityOwner">{{'owner'}}</div>
+    <span id="identityRecipient">{{identityModel.value}}</span>
+  </body>
+</html>

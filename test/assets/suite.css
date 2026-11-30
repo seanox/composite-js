@@ -2,3 +2,7 @@ body {
     font-family: monospace;
     white-space: pre-line;
 }
+
+form iframe[name] {
+    height: 4em;
+}

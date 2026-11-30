@@ -12,7 +12,7 @@
         Test.create({expected:/\bInvalid scope: undefined/i, test() {
             Composer.customize();
         }});
-        Test.create({expected:/\bInvalid scope: object/i, test() {
+        Test.create({expected:/\bInvalid scope: null/i, test() {
             Composer.customize(null);
         }});
         Test.create({expected:/\bInvalid scope/i, test() {
@@ -35,6 +35,47 @@
         }});
         Test.create({expected:/\bInvalid scope/i, test() {
             Composer.customize("", () => {});
+        }});
+        for (const scope of [{}, [], new Date(), Object.create(null)])
+            Test.create({expected: TypeError, test() {
+                Composer.customize(scope);
+            }});
+        for (const value of [null, undefined, () => {}])
+            Test.create({name: "Interceptors require exactly one argument",
+                expected:/\bInvalid scope: function/i, test() {
+                    Composer.customize(() => {}, value, "ignored");
+                }});
+
+        Test.create({name: "Customize signatures use Arguments.bind without changing callback variants", test() {
+            const bind = Arguments.bind;
+            const bindings = [];
+            const callback = () => {};
+            const marker = Symbol();
+            Arguments.bind = function(values, signatures) {
+                const binding = bind.call(this, values, signatures);
+                bindings.push(binding);
+                return binding;
+            };
+            try {
+                Composer.customize(callback);
+                Composer.customize("signature-tag", callback);
+                Composer.customize("[data-signature]", callback);
+                Composer.customize("signature-tag");
+                Composer.customize("[data-signature]", null);
+                Composer.customize("signature-tag", undefined);
+                Composer.customize("signature-tag", callback, "ignored");
+                Composer.customize("[data-signature-static]", marker);
+                Assert.assertEquals(8, bindings.length);
+                Assert.assertSame(callback, bindings[0].interceptor);
+                Assert.assertEquals("signature-tag", bindings[1].scope);
+                Assert.assertSame(callback, bindings[1].callback);
+                Assert.assertEquals("[data-signature]", bindings[2].scope);
+                Assert.assertSame(marker, bindings[7].callback);
+            } finally {
+                Arguments.bind = bind;
+                Composer.customize("signature-tag", null);
+                Composer.customize("[data-signature]", null);
+            }
         }});
         
         Test.create({test() {

@@ -9,6 +9,10 @@ CSS provides presentation. Applications are composed dynamically in the browser
 without an application compilation step and are served from a web server.
 The runtime itself has a build process for distributable bundles.
 
+When referring to composite-js, "framework user", or simply "user", means the
+developer who uses composite-js to build an application, not the application's
+end user.
+
 Keep the runtime architecture-neutral: applications may use MVC, MVCS, MVVM or
 other architectures, but the runtime must not depend on any of them.
 

@@ -20,7 +20,9 @@
             } catch (error) {
                 const message = String(error);
                 Assert.assertTrue(message, message.includes("Error: Assert.assertTrue failed"));
+                return;
             }
+            Assert.fail("Expected assertion error");
         }
 
         const monitorErrors = [];

@@ -674,17 +674,14 @@
             Assert.assertEquals(1, writes);
         }});
 
-        Test.create({name: "Assignment propagates native errors without replacing parents", test() {
+        Test.create({expected: TypeError, name: "Assignment propagates native errors without replacing parents", test() {
             const root = {node: Object.freeze({leaf: 1})};
             const node = root.node;
-            let caught;
             try {Object.use(root, "node.leaf", 2);
-            } catch (error) {
-                caught = error;
+            } finally {
+                Assert.assertSame(node, root.node);
+                Assert.assertEquals(1, root.node.leaf);
             }
-            Assert.assertTrue(caught instanceof TypeError);
-            Assert.assertSame(node, root.node);
-            Assert.assertEquals(1, root.node.leaf);
         }});
 
         Test.create({expected: TypeError, name: "Assignment to a frozen array fails", test() {

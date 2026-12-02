@@ -119,6 +119,14 @@ The colon must immediately follow the name.
 <p>{{label}}</p>
 ```
 
+An evaluation error is stored as the value of the variable; the declaration
+itself still does not generate any text:
+
+```html
+{{failure: null.value}}
+<p>{{failure}}</p>
+```
+
 Subsequent expressions can read `label` by name. Declarations are evaluated
 again when their text nodes are rendered; they are not one-time initialization
 statements.

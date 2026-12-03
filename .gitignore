@@ -24,6 +24,7 @@
 /test/composite-js*.lcov
 /test/composite-js*.md
 /test/composite-js*.tests
+/test/composite-js.benchmarks
 
 # Runtime specific
 **/temp

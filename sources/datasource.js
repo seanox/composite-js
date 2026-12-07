@@ -277,7 +277,7 @@
             nodes.forEach((node) => {
                 if (!node.hasAttribute(ATTRIBUTE_TYPE)
                         || (node.getAttribute(ATTRIBUTE_TYPE) || "").match(PATTERN_JAVASCRIPT))
-                    node.setAttribute("type", "composite/javascript");
+                    node.setAttribute(ATTRIBUTE_TYPE, "composite/javascript");
             });
             
             nodes = result.childNodes;

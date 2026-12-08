@@ -28,6 +28,8 @@
  *     // {variable: undefined, result: 7}
  *     Expression.eval({value: 7}, "variable", "value");
  *     // {variable: "variable", result: 7}
+ *     Expression.eval({}, "throw null");
+ *     // {variable: undefined, error: null, script: "throw null"}
  *
  * The script is JavaScript without an outer {{...}} frame. Direct calls do not
  * interpret markup delimiters, declarations, or operator aliases, and do not
@@ -46,16 +48,18 @@
     compliant(null, window.Expression = {
 
         /**
-         * Executes a prepared expression and returns {variable, result}.
-         * The optional variable name is passed through without binding it.
-         * Scripts, execution contexts, and results are not cached here.
+         * Executes a prepared expression and returns its result or execution
+         * error. The optional variable name is passed through without binding
+         * it. Scripts, execution contexts, and results are not cached here.
          *
          * Execution errors are handled uniformly, whether they occur during
          * script interpretation or are explicitly thrown by the expression.
-         * Instead of propagating them, the function logs and returns the
-         * original thrown values.
-         * There is no separate error status: result alone cannot distinguish
-         * a thrown value from the same normally returned value.
+         * Instead of propagating or logging them, the function returns the
+         * original thrown values in an own error property instead of result.
+         * Check for that property's presence, not its value, because thrown
+         * values may be undefined, null, or otherwise falsy. The script
+         * property supplies diagnostic context; it is not the error indicator.
+         * Normally returned values, including Error objects, remain results.
          *
          * The signatures are distinguished by argument count:
          *
@@ -68,10 +72,10 @@
          *     available to the expression
          * @param {string} [variable] Optional variable name returned unchanged
          * @param {string} script Prepared JavaScript without markup delimiters
-         * @returns {{variable: (string|undefined), result: *}}
-         *     New object with both properties present. The variable name may
-         *     be undefined; result retains the original value unchanged,
-         *     including errors as ordinary result values
+         * @returns {{variable: (string|undefined), result?: *, error?: *, script?: string}}
+         *     New object with variable and exactly one of result or error
+         *     present. Both result and error retain their values unchanged.
+         *     The script property is present only when execution fails.
          * @throws {TypeError} In case of invalid argument count or data types
          */
         eval(...variants) {
@@ -95,8 +99,7 @@
 
             try {return {variable, result: Scripting.eval(context, script)};
             } catch (error) {
-                console.error(error, ("Error in expression: " + script).trim());
-                return {variable, result: error};
+                return {script: script.trim(), variable, error};
             }
         }
     });

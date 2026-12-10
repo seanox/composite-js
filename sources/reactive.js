@@ -138,7 +138,8 @@
             for (const recipient of recipients.values()) {
                 // Fallback for receivers removed from the DOM without being
                 // detected by EVENT_DOM_REMOVED.
-                if (!document.body.contains(recipient))
+                if (!document.body
+                        || !document.body.contains(recipient))
                     _shadow_release(recipient.serial());
                 else Composer.render(recipient);
             }

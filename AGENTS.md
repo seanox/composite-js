@@ -61,7 +61,8 @@ the intended behavior.
   newer syntax such as optional chaining, nullish coalescing or object spread.
   Use existing ES2015 patterns such as `Object.assign`.
 - Consider API availability separately from syntax. Preserve support for Blink,
-  Gecko, Goanna and WebKit; reuse compatibility helpers before adding new ones.
+  LibWeb, Gecko, Goanna and WebKit; reuse compatibility helpers before adding
+  new ones.
 - Development tooling may use newer JavaScript. Use Node.js 24 or newer for
   Playwright, as required by `test/playwright/package.json`; CI uses Node.js 24.
 - Prefer native browser APIs, readable JavaScript and existing shared helpers.
@@ -126,7 +127,7 @@ Preserve the source order and all generated variants when changing the build:
 Debug variants expose internal variables for debugging and related tests; they
 are not interchangeable with production bundles.
 
-**Build side effects:** `compose` deletes and recreates matching
+__Build side effects:__ `compose` deletes and recreates matching
 `release/composite-js*.js` files, overwrites the generated test bundles and
 `test/composite-js.tests`, and also removes `development/node_modules` and
 `development/package-lock.json`. Check for existing changes and concurrent use
@@ -190,6 +191,12 @@ that contain a recognized runtime script tag; see `PATTERN_TEST_SCRIPTS` in
 run. No matching pages is an error, not a successful empty test run.
 
 ### Test Requirements
+- Treat existing tests and their current expectations as authoritative evidence
+  of established behavior. Tests may be extended, but do not modify, remove,
+  rename, skip, weaken or replace existing tests or assertions without explicit
+  user approval. If a test appears inconsistent with a request or
+  implementation, clarify before changing it; do not alter tests merely to make
+  the implementation pass.
 - Add tests for new functionality, preferably before implementation (test-driven
   development) where feasible, including relevant edge cases.
 - Add regression tests for bug fixes that reproduce the original issue and
@@ -202,8 +209,10 @@ run. No matching pages is an error, not a successful empty test run.
 - Cover observable behavior, edge cases, errors, asynchronous execution and DOM
   lifecycle; do not weaken tests merely to make an implementation pass.
 - Start with the affected pages and engine, then cover Chromium, Firefox and
-  WebKit for runtime behavior changes. Consider Goanna separately; it is not a
-  Playwright engine and passing Firefox does not establish Goanna compatibility.
+  WebKit for runtime behavior changes. LibWeb and Goanna are not supported by
+  the Playwright runner, so automated browser tests cannot be run for them.
+  Assess compatibility separately; passing Firefox does not establish LibWeb
+  or Goanna compatibility.
 - Confirm that intended pages and tasks actually ran. Investigate nonzero
   exit codes, test faults and timeouts instead of assuming success.
 - Documentation-only changes need no runtime build or browser suite; verify

@@ -254,18 +254,36 @@ assumptions, considers architectural and browser-compatibility impacts, and
 favors the smallest complete, maintainable solution. Criticism should clarify
 risks and improve the solution, not oppose changes by default.
 
+### Spec-Driven Development / SDD (Micro-Specs)
+For non-trivial changes to behavior, APIs, lifecycle, error flows or
+cross-cutting interactions, create or update a concise, deterministic
+Micro-Spec before implementation. From a technical system-and-code perspective,
+specify the exact scope and affected areas, required behavior and invariants,
+non-goals, and observable outcomes including error cases and tests. Leave
+implementation details open unless architecture, compatibility or existing
+contracts require them. Use the Micro-Spec to guide tests and implementation;
+investigate or clarify ambiguities rather than silently making assumptions.
+The goal is to reduce ambiguity and make AI-generated code more verifiable,
+not to guarantee error-free code. For trivial changes, do not add specification
+overhead.
+
 ### Before making changes
 1. Inspect `git status` and the relevant diff. Preserve existing staged,
    unstaged and untracked work; do not reset, clean, overwrite or stage it.
 2. Inspect the relevant implementation, dependencies, tests and manuals.
    Establish intended behavior and identify browser/API compatibility risks.
-3. Choose the smallest complete change using existing mechanisms. Clarify
-   ambiguous behavior or conflicting local changes before editing.
+3. Before editing, verify that the approach fully and clearly meets the
+   requirement using existing mechanisms. Consider whether a simpler or more
+   elegant approach would require fewer changes without compromising
+   correctness, maintainability or existing contracts. Clarify ambiguous
+   behavior or conflicting local changes before editing.
 4. Before changing implementation code, follow the test-first requirements above.
 
 ### After making changes
-1. Review the complete task diff, including any generated output. Check for
-   unrelated changes, unintended API shifts and ES2015 incompatibilities.
+1. Review the complete task diff, including any generated output. Reassess
+   whether the solution is complete, clear and the smallest clean implementation;
+   simplify or correct it if a better approach is evident. Check for unrelated
+   changes, unintended API shifts and ES2015 incompatibilities.
 2. Run the relevant validation described above and update related documentation.
 3. Remove only temporary artifacts created by this task. Leave unrelated work
    and pre-existing generated changes intact.

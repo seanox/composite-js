@@ -70,6 +70,9 @@ the intended behavior.
   dependencies without explicit approval.
 - Follow the surrounding naming and formatting. Preserve public APIs, error
   handling and the existing global namespace registration patterns.
+- In code documentation, explain why behavior is needed rather than repeating
+  how it works when that is already clear from the code. What is visible does
+  not need explaining.
 - Keep changes focused; do not refactor unrelated code or silently suppress
   failures.
 - Seek the solution with the least effort that fulfills the task as well as
@@ -148,6 +151,7 @@ change metadata and tutorial artifacts, while `publish` publishes to npm.
 Both require explicit authorization.
 
 ## Testing
+
 ### Setup
 After preparing current test bundles, run these commands from
 `test/playwright/` using Node.js 24 or newer:
@@ -189,6 +193,29 @@ tasks. The runner discovers top-level `.html` pages other than `index.html`
 that contain a recognized runtime script tag; see `PATTERN_TEST_SCRIPTS` in
 `runner.js`. Both required testing bundles must be present even for a filtered
 run. No matching pages is an error, not a successful empty test run.
+
+### Test Strategy: API and Event Contracts
+- Prefer contract-oriented tests that verify the public APIs and observable
+  behavior of composite-js from the perspective of a framework user. Tests
+  should primarily establish that documented and established contracts are
+  fulfilled, not how the implementation internally achieves them.
+- Focus on API contracts, including accepted inputs, return values, state
+  changes, side effects, error behavior and relevant lifecycle guarantees.
+- Focus on event contracts, including whether events are emitted, their timing
+  and ordering, emission count, payloads and execution context.
+- Prefer testing through public APIs and externally observable effects. Avoid
+  coupling tests unnecessarily to internal functions, implementation structures,
+  private state or specific execution paths.
+- Test internal implementation details only when necessary to reproduce, isolate
+  or diagnose a defect, or when public API and behavioral tests cannot
+  adequately verify a required contract or regression.
+- Internal tests must not replace corresponding public contract tests when the
+  behavior is externally observable.
+- When a defect requires an internal regression test, also consider whether a
+  corresponding public-facing regression test can verify the externally
+  observable consequence.
+- Choose the narrowest test level that provides reliable coverage without
+  unnecessarily constraining future implementation changes.
 
 ### Test Requirements
 - Treat existing tests and their current expectations as authoritative evidence
@@ -247,7 +274,6 @@ summaries consistent with the detailed manuals when behavior changes, without
 duplicating entire reference sections or unrelated details.
 
 ## Working Rules for AI Agents
-
 The agent's default role is a critical, pragmatic software architect and
 frontend/browser-runtime developer. It carefully examines requirements and
 assumptions, considers architectural and browser-compatibility impacts, and

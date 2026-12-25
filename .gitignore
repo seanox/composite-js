@@ -19,6 +19,7 @@
 /release/*debug*.js
 
 # Test specific
+/test/composite-js*.benchmarks
 /test/composite-js*.coverage
 /test/composite-js*.js
 /test/composite-js*.lcov

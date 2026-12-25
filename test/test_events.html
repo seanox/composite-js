@@ -40,8 +40,6 @@
             Assert.assertFalse(Test.PATTERN_EVENT.test("9robe"));
         }});
 
-        // Errors in the listen/fire method must not prevent the following
-        // events from being triggered.
         Test.listen("testTestEvent", () => {
             collector.push("test-A");
             throw new Error("Expected test error listener error");
@@ -63,7 +61,7 @@
         });
 
         Test.create({test() {
-            Test.fire("testTestEvent");
+            Test.emit("testTestEvent");
             console.debug(collector.join("\n"));
             const expected = document.querySelector("script[type='text/test']")
                 .textContent.trim().split(/\r?\n/).map(line => line.trim()).join("\n");

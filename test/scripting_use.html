@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
+    <script>
+    (() => {
+        Test.activate();
+
+        const {use} = Scripting.run({}, "expose({use});");
+
+        Test.create({name: "use creates namespaces and preserves existing objects", test() {
+            const existing = {value: 42};
+            window.ScriptingUseTest = {existing};
+            try {
+                use("ScriptingUseTest.existing");
+                use("ScriptingUseTest.existing.$branch._leaf");
+                use("ScriptingUseTest.existing.$branch._leaf");
+                Assert.assertSame(existing, window.ScriptingUseTest.existing);
+                Assert.assertEquals(42, existing.value);
+                Assert.assertEquals("object", typeof existing.$branch._leaf);
+            } finally {
+                delete window.ScriptingUseTest;
+            }
+        }});
+
+        Test.create({name: "use rejects non-string arguments", test() {
+            for (const value of [undefined, null, false, 1, {}, []]) {
+                let failure;
+                try {use(value);
+                } catch (error) {
+                    failure = error;
+                }
+                Assert.assertTrue(failure instanceof TypeError);
+            }
+        }});
+
+        Test.create({name: "use rejects invalid namespace syntax", test() {
+            for (const value of ["", ".name", "name.", "name..child",
+                    "1name", "name-child", "name/child", "name[0]"]) {
+                let failure;
+                try {use(value);
+                } catch (error) {
+                    failure = error;
+                }
+                Assert.assertTrue(failure instanceof Error);
+                Assert.assertEquals("Invalid use: " + value, failure.message);
+            }
+        }});
+
+        Test.create({name: "use rejects non-object namespace intermediates", test() {
+            for (const value of [null, false, 0, "value"]) {
+                window.ScriptingUseTest = {blocked: value};
+                try {
+                    let failure;
+                    try {use("ScriptingUseTest.blocked.child");
+                    } catch (error) {
+                        failure = error;
+                    }
+                    Assert.assertTrue(failure instanceof TypeError);
+                    Assert.assertSame(value, window.ScriptingUseTest.blocked);
+                } finally {
+                    delete window.ScriptingUseTest;
+                }
+            }
+        }});
+
+        Test.create({name: "Composite scripts can create namespaces", async test() {
+            try {
+                await Test.wait();
+                Assert.assertTrue(window.ScriptingUseMarkup.branch.ready);
+            } finally {
+                delete window.ScriptingUseMarkup;
+            }
+        }});
+
+        Test.start({auto:true});
+    })();
+    </script>
+  </head>
+  <body>
+    <script type="composite/javascript">
+      use("ScriptingUseMarkup.branch");
+      window.ScriptingUseMarkup.branch.ready = true;
+    </script>
+  </body>
+</html>

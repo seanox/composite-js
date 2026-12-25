@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
+    <script>
+    (() => {
+        Test.activate();
+
+        const {attempt} = Scripting.run({}, "expose({attempt});");
+
+        Test.create({name: "attempt returns non-functions unchanged", test() {
+            for (const value of [undefined, null, false, 0, "", "value", {}, []])
+                Assert.assertSame(value, attempt(value));
+        }});
+
+        Test.create({name: "attempt invokes callbacks synchronously with window as this", test() {
+            const result = {};
+            let calls = 0;
+            const returned = attempt(function() {
+                calls++;
+                Assert.assertSame(window, this);
+                return result;
+            });
+            Assert.assertEquals(1, calls);
+            Assert.assertSame(result, returned);
+            Assert.assertUndefined(attempt(() => undefined));
+        }});
+
+        Test.create({name: "attempt returns undefined when a callback throws", test() {
+            for (const failure of [new Error("failure"), "failure", null, undefined]) {
+                let calls = 0;
+                Assert.assertUndefined(attempt(() => {
+                    calls++;
+                    throw failure;
+                }));
+                Assert.assertEquals(1, calls);
+            }
+        }});
+
+        Test.create({name: "attempt leaves asynchronous rejections unchanged", async test() {
+            const failure = new Error("asynchronous failure");
+            const promise = Promise.reject(failure);
+            const result = attempt(() => promise);
+            Assert.assertSame(promise, result);
+            let caught;
+            try {await result;
+            } catch (error) {
+                caught = error;
+            }
+            Assert.assertSame(failure, caught);
+        }});
+
+        Test.create({name: "attempt is available in expressions and markup", async test() {
+            Assert.assertEquals(42, Scripting.eval({}, "attempt(() => 42)"));
+            Assert.assertUndefined(Expression.eval({}, "attempt(() => missing.value)").result);
+            await Test.wait();
+            Assert.assertEquals("42", document.getElementById("attemptValue").textContent);
+            Assert.assertEquals("", document.getElementById("attemptFailure").textContent);
+        }});
+
+        Test.start({auto:true});
+    })();
+    </script>
+  </head>
+  <body>
+    <span id="attemptValue">{{attempt(() => 42)}}</span>
+    <span id="attemptFailure">{{attempt(() => missing.value)}}</span>
+  </body>
+</html>

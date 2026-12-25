@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
+    <script>
+    (() => {
+        Test.activate();
+
+        const {require} = Scripting.run({}, "expose({require});");
+        const executions = [];
+        window.addEventListener("moduleReturnExecution", event =>
+            executions.push(event.detail));
+
+        Test.create({name: "require returns cached exports and executes a module once", test() {
+            const first = require("returns/expose");
+            const second = require("returns/expose");
+            Assert.assertSame(first, second);
+            Assert.assertEquals(42, first.moduleReturnValue);
+            Assert.assertEquals("exported module", first.describe());
+            Assert.assertEquals(1, executions.filter(name => name === "expose").length);
+            Assert.assertFalse(Object.prototype.hasOwnProperty.call(window, "moduleReturnValue"));
+        }});
+
+        Test.create({name: "require loads nested modules and keeps their exports separate", test() {
+            const parent = require("returns/parent");
+            Assert.assertEquals("parent", parent.parentValue);
+            Assert.assertEquals("child", parent.child.moduleReturnChildValue);
+            Assert.assertSame(parent.child, require("returns/child"));
+            Assert.assertEquals(1, executions.filter(name => name === "parent").length);
+            Assert.assertEquals(1, executions.filter(name => name === "child").length);
+        }});
+
+        Test.create({name: "require rejects non-string arguments and invalid paths", test() {
+            for (const value of [undefined, null, false, 1, {}, []]) {
+                let failure;
+                try {require(value);
+                } catch (error) {
+                    failure = error;
+                }
+                Assert.assertTrue(failure instanceof TypeError);
+            }
+            for (const value of ["", "../module", "module.js", "foo//bar",
+                    "foo-bar", "foo\\bar", " foo"]) {
+                let failure;
+                try {require(value);
+                } catch (error) {
+                    failure = error;
+                }
+                Assert.assertTrue(failure instanceof Error);
+                Assert.assertEquals("Invalid require: " + value, failure.message);
+            }
+        }});
+
+        Test.create({name: "require reports a missing JavaScript module",
+                expected: /HTTP status 404 for .*\/modules\/returns\/missingRequire\.js/, test() {
+            require("returns/missingRequire");
+        }});
+
+        Test.create({name: "require propagates module execution errors",
+                expected: /MODULE_RETURN_FAILURE/, test() {
+            require("returns/error");
+        }});
+
+        Test.create({name: "Composite scripts share cached exports with require", async test() {
+            try {
+                await Test.wait();
+                const exports = require("returns/loaded");
+                Assert.assertSame(exports, window.ScriptingRequireMarkup);
+                Assert.assertEquals("direct", exports.moduleReturnLoadedValue);
+                Assert.assertSame(exports, Composer.load(
+                    "raw://" + Composer.MODULES + "/returns/loaded.js", true));
+                Assert.assertEquals(1, executions.filter(name => name === "loaded").length);
+            } finally {
+                delete window.ScriptingRequireMarkup;
+            }
+        }});
+
+        Test.start({auto:true});
+    })();
+    </script>
+  </head>
+  <body>
+    <script type="composite/javascript">
+      window.ScriptingRequireMarkup = require("returns/loaded");
+    </script>
+  </body>
+</html>

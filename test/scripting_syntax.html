@@ -4,17 +4,20 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script src="assets/capture.js"></script>
     <script type="text/javascript">
 
         Test.activate();
 
-        Composer.include("syntax");
+        Composer.load("raw://" + Composer.MODULES + "/syntax.js", true);
 
         const capture = new Capture();
         Composer.listen(Composer.EVENT_RENDER_END, () => {
             capture.snap();
             const count = capture.patterns().length;
+            if (capture.size() === 1)
+                Composer.render(document.body);
             if (capture.size() === count)
                 Test.start();
             if (capture.size() > count)
@@ -23,6 +26,14 @@
 
         Test.create({test() {
             capture.validate();
+        }});
+
+        Test.create({name: "Composite scripts expose objects and provide attempt", test() {
+            const exposed = window.ScriptingSyntaxComposite;
+            Assert.assertNotNull(exposed);
+            Assert.assertEquals(42, exposed.attemptValue);
+            Assert.assertUndefined(exposed.attemptFailure);
+            Assert.assertTrue(window.ScriptingSyntaxExposeResult);
         }});
     </script>
     <script type="text/test">
@@ -48,7 +59,12 @@
       ----
       require("syntaxC");
       use("u1.u2.u3");
-      Composer.render("body");
+      const values = {
+          attemptValue: attempt(() => 42),
+          attemptFailure: attempt(() => {throw new Error("expected");})
+      };
+      window.ScriptingSyntaxExposeResult =
+          expose(values, "ScriptingSyntaxComposite") === values;
     </script>
     <script type="text/test">
       undefined
@@ -73,7 +89,12 @@
       ----
       require("syntaxC");
       use("u1.u2.u3");
-      Composer.render("body");
+      const values = {
+          attemptValue: attempt(() => 42),
+          attemptFailure: attempt(() => {throw new Error("expected");})
+      };
+      window.ScriptingSyntaxExposeResult =
+          expose(values, "ScriptingSyntaxComposite") === values;
     </script>
   </head>
   <body>
@@ -100,7 +121,12 @@
     <script type="composite/javascript">
       require("syntaxC");
       use("u1.u2.u3");
-      Composer.render("body");
+      const values = {
+          attemptValue: attempt(() => 42),
+          attemptFailure: attempt(() => {throw new Error("expected");})
+      };
+      window.ScriptingSyntaxExposeResult =
+          expose(values, "ScriptingSyntaxComposite") === values;
     </script>
   </body>
 </html>

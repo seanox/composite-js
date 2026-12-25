@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Seanox composite-js Test Environment</title>
     <script src="composite-js-testing.js"></script>
+    <script src="assets/suite.js"></script>
     <script type="text/javascript">
 
         Test.activate();
@@ -118,7 +119,7 @@
                 Scripting.run({}, "require('runtime/third');");
                 Assert.assertEquals(3, includes.length);
                 ["first", "second", "third"].forEach((name, index) => {
-                    Assert.assertEquals(Composer.MODULES + "/runtime/" + name + ".js",
+                    Assert.assertEquals("raw://" + Composer.MODULES + "/runtime/" + name + ".js",
                         includes[index][0]);
                     Assert.assertTrue(includes[index][1]);
                 });

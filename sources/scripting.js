@@ -44,7 +44,7 @@
             throw new TypeError("Invalid require: " + typeof path);
         if (!path.match(PATTERN_REQUIRE))
             throw new Error("Invalid require: " + path);
-        return Composer.load(Composer.MODULES + "/" + path + ".js", true);
+        return Composer.load("raw://" + Composer.MODULES + "/" + path + ".js", true);
     };
 
     const _expose_collector_stack = [];

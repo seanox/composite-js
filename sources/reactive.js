@@ -52,7 +52,7 @@
     let _selector = null;
     Composer.listen(Composer.EVENT_RENDER_START, (event, selector) =>
         _selector = selector);
-    Composer.listen(Composer.EVENT_RENDER_NEXT, (event, selector) =>
+    Composer.listen(Composer.EVENT_RENDER_NODE, (event, selector) =>
         _selector = selector);
     Composer.listen(Composer.EVENT_RENDER_END, (event, selector) =>
         _selector = null);

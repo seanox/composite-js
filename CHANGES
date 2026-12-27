@@ -19,13 +19,16 @@ BF: Expression: Corrections and optimization
     - Removal of undocumented support for case-insensitive JavaScript keywords
       It adds no benefit and deviates from the JavaScript standard.
 BF: Extension: Corrections and optimization
+    - Namespace: Removal of Namespace.create
+      Instead, use Namespace.use(...) and/or Namespace.use(...)[...]
+    - RegExp: Removal of RegExp.quote
+    - String.prototype.capitalize: Removal
+    - String.prototype.uncapitalize: Removal
     - String.prototype.encodeHex: Correction for empty strings
     - String.prototype.decodeHex: Correction for empty strings
       - Empty string returns empty string, not 0x anymore
       - Throws an error if the string does not start with 0x
     - String.prototype.unescape: Correction of literal boundaries
-    - Namespace: Removal of Namespace.create
-      Instead, use Namespace.use(...) and/or Namespace.use(...)[...]
 BF: Locator: Correction of path encoding and decoding
 BF: Routing: Correction of route expression generation
     - Correction when combining routes with conditions

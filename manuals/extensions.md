@@ -19,11 +19,7 @@ properties described below.
   - [Object.exists](#objectexists)
   - [Object.use](#objectuse)
   - [Object.usable](#objectusable)
-- [RegExp](#regexp)
-  - [RegExp.quote](#regexpquote)
 - [String](#string)
-  - [String.prototype.capitalize](#stringprototypecapitalize)
-  - [String.prototype.uncapitalize](#stringprototypeuncapitalize)
   - [String.prototype.encodeHex](#stringprototypeencodehex)
   - [String.prototype.decodeHex](#stringprototypedecodehex)
   - [String.prototype.encodeBase64](#stringprototypeencodebase64)
@@ -243,35 +239,7 @@ Object.usable("missing");
 // returns true; the string is not looked up
 ```
 
-## RegExp
-
-### RegExp.quote
-Creates a literal pattern for the specified text. Metacharacters or escape
-sequences in the text thus lose their meaning. Returns `null` for `null` or
-`undefined`; other values are converted to strings before escaping.
-
-```javascript
-RegExp.quote("only a text with a + b (as an example)");
-// returns string "only a text with a \+ b \(as an example\)"
-```
-
 ## String
-
-### String.prototype.capitalize
-Converts the first character to uppercase, leaving the rest unchanged.
-
-```javascript
-("hello world").capitalize();
-// returns string "Hello world"
-```
-
-### String.prototype.uncapitalize
-Converts the first character to lowercase, leaving the rest unchanged.
-
-```javascript
-("Hello World").uncapitalize();
-// returns string "hello World"
-```
 
 ### String.prototype.encodeHex
 Encodes each UTF-16 code unit as uppercase hexadecimal with at least two digits

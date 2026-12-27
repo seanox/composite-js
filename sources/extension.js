@@ -531,45 +531,6 @@
 
     /**
      * Enhancement of the JavaScript API
-     * Creates a literal pattern for the specified text. Metacharacters or escape
-     * sequences in the text thus lose their meaning.
-     * @param {string} text Text to be literalized
-     * @returns {string|null} Literal pattern for the specified text, or null if
-     *     the text is not usable
-     */
-    compliant("RegExp.quote");
-    compliant(null, RegExp.quote = (text) => {
-        if (!Object.usable(text))
-            return null;
-        return String(text).replace(/[.?*+^$[\]\\(){}|-]/g, "\\$&");
-    });
-
-    /**
-     * Enhancement of the JavaScript API
-     * Function to capitalize the first character of a string.
-     * @returns {string} String with the first character capitalized
-     */
-    compliant("String.prototype.capitalize");
-    compliant(null, String.prototype.capitalize = function() {
-        if (this.length <= 0)
-            return this;
-        return this.charAt(0).toUpperCase() + this.slice(1);
-    });
-
-    /**
-     * Enhancement of the JavaScript API
-     * Function to uncapitalize the String objects.
-     * @returns {string} The string with the first character uncapitalized
-     */
-    compliant("String.prototype.uncapitalize");
-    compliant(null, String.prototype.uncapitalize = function() {
-        if (this.length <= 0)
-            return this;
-        return this.charAt(0).toLowerCase() + this.slice(1);
-    });
-
-    /**
-     * Enhancement of the JavaScript API
      * Function to encode a string as hexadecimal.
      * Each character is represented by its hexadecimal character code.
      * @returns {string} The hexadecimal encoded string

@@ -15,8 +15,13 @@
             let responseURL = request.responseURL;
             let sourceLocation = window.location.protocol + "//" + window.location.host + "/";
             if (responseURL.startsWith(sourceLocation)) {
-                const filter = new RegExp("^.*?" + RegExp.quote(window.location.contextPath));
-                responseURL = ("/" + responseURL.substring(sourceLocation.length -1).replace(filter, "")).replace(/^\/{2,}/, "/");
+                const relativeURL = responseURL.substring(sourceLocation.length - 1);
+                const contextPath = window.location.contextPath;
+                const contextPathIndex = relativeURL.indexOf(contextPath);
+                const suffix = contextPathIndex < 0
+                        ? relativeURL
+                        : relativeURL.substring(contextPathIndex + contextPath.length);
+                responseURL = ("/" + suffix).replace(/^\/{2,}/, "/");
             }
             const key = responseURL + " " + request.status;
             if (!urlMap.has(key)

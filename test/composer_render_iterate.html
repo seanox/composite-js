@@ -17,6 +17,12 @@
     
         Test.activate();
 
+        const consoleErrors = [];
+        console.listen((event, ...variants) => {
+            if (event === "error")
+                consoleErrors.push(variants);
+        });
+
         const TestModel = {
             listA: ["a", "b", "c"],
             listB: ["d", "e", "f"],
@@ -122,7 +128,7 @@
             Assert.assertEquals("SpringSummerAutumnWinter", OutputK.textContent.replace(/\s+/g, ""));
         }});
         Test.create({test() {
-                const error = String(console.output.error);
+            const error = consoleErrors.map(variants => variants.join(", ")).join("\n");
             Assert.assertTrue(error.includes("Invalid iterate: x {{tempX2:[1,2,3]}}"));
             Assert.assertTrue(error.includes("Invalid iterate: {{tempX3:[1,2,3]}} x"));
             Assert.assertTrue(error.includes("Invalid iterate: {{tempX4:[1,2,3]}}{{}}"));

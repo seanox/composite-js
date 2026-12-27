@@ -45,13 +45,11 @@
         };
 
         Test.create({test() {
-            console.output.clear();
             const start = consoleCalls.length;
-            const levels = ["log", "warn", "error", "info"];
+            const levels = ["log", "warn", "error", "info", "debug"];
             levels.forEach(level => console[level](...consoleArguments));
 
             levels.forEach((level, index) => {
-                Assert.assertEquals("value, Symbol(x), , ", console.output[level]);
                 const call = consoleCalls[start + index];
                 Assert.assertEquals(level, call.level);
                 Assert.assertEquals(consoleArguments.length, call.variants.length);
@@ -59,6 +57,22 @@
                     Assert.assertSame(value, call.variants[index]));
             });
             Assert.assertEquals(levels.length, consoleCalls.length - start);
+            Assert.assertUndefined(console.output);
+        }});
+
+        Test.create({test() {
+            const value = {};
+            let remaining = false;
+            console.listen((event, variant) => {
+                if (variant === value)
+                    throw new Error("CONSOLE_LISTENER_FAILURE");
+            });
+            console.listen((event, variant) => {
+                if (variant === value)
+                    remaining = true;
+            });
+            console.log(value);
+            Assert.assertTrue(remaining);
         }});
 
         Test.create({test() {

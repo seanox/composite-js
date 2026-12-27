@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script>
+        window.consoleNativeFailure = new Error("NATIVE_CONSOLE_FAILURE");
+        console.debug = function() {
+            throw window.consoleNativeFailure;
+        };
+    </script>
+    <script src="composite-js-testing.js"></script>
+    <script>
+
+        Test.activate();
+
+        let listenerCalled = false;
+        console.listen(event => {
+            if (event === "debug")
+                listenerCalled = true;
+        });
+
+        Test.create({test() {
+            let failure;
+            try {console.debug("native-failure");
+            } catch (error) {
+                failure = error;
+            }
+            Assert.assertSame(window.consoleNativeFailure, failure);
+            Assert.assertFalse(listenerCalled);
+        }});
+
+        Test.start({auto:true});
+    </script>
+  </head>
+  <body>
+  </body>
+</html>

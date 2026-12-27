@@ -18,6 +18,12 @@
     
         Test.activate();
 
+        const consoleErrors = [];
+        console.listen((event, ...variants) => {
+            if (event === "error")
+                consoleErrors.push(variants);
+        });
+
         Object.use(window, "Model", {
             onA: false,
             toggleA() {
@@ -94,7 +100,7 @@
         }});
 
         Test.create({test() {
-            const error = String(console.output.error);
+            const error = consoleErrors.map(variants => variants.join(", ")).join("\n");
             Assert.assertTrue(error.includes("Invalid condition: {{null"));
             Assert.assertTrue(error.includes("Invalid condition: null}}"));
             Assert.assertTrue(error.includes("Invalid condition: {{null}}{{null}}"));

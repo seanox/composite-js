@@ -12,12 +12,12 @@
         const runIsolated = (source, settle = 0) => new Promise((resolve, reject) => {
             const frame = document.createElement("iframe");
             const messages = [];
-            const originalFire = Test.emit;
+            const originalEmit = Test.emit;
             Test.emit = () => {};
             let finished = false;
             const timeout = window.setTimeout(() => {
                 window.removeEventListener("message", listener);
-                Test.emit = originalFire;
+                Test.emit = originalEmit;
                 frame.remove();
                 reject(new Error("Isolated test did not finish"));
             }, 5000);
@@ -33,7 +33,7 @@
                 window.clearTimeout(timeout);
                 window.setTimeout(() => {
                     window.removeEventListener("message", listener);
-                    Test.emit = originalFire;
+                    Test.emit = originalEmit;
                     frame.remove();
                     resolve(messages);
                 }, settle);

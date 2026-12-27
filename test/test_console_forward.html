@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Seanox composite-js Test Environment</title>
+    <script src="composite-js-testing.js"></script>
+    <script>
+        const message = {};
+        const order = [];
+        const originalLog = console.log;
+        console.log = function(...variants) {
+            if (variants[0] === message)
+                order.push("parent-native");
+            originalLog.call(this, ...variants);
+        };
+
+        Test.activate();
+
+        Test.create({async test() {
+            const frame = document.createElement("iframe");
+            frame.src = "resources/test_console_forward.html";
+            const loaded = new Promise(resolve =>
+                frame.addEventListener("load", resolve, {once:true}));
+            document.body.appendChild(frame);
+            try {
+                await loaded;
+                const child = frame.contentWindow;
+                const childLog = child.console.log;
+                child.console.log = function(...variants) {
+                    if (variants[0] === message)
+                        order.push("child-native");
+                    childLog.call(this, ...variants);
+                };
+                console.listen((event, value) => {
+                    if (event === "log" && value === message)
+                        order.push("parent-listener");
+                });
+
+                order.length = 0;
+                child.console.log(message);
+                Assert.assertEquals("child-native", order.join(","));
+
+                child.Test.activate();
+                child.console.listen((event, value) => {
+                    if (event === "log" && value === message)
+                        order.push("child-listener");
+                });
+                order.length = 0;
+                child.console.log(message);
+                Assert.assertEquals("child-native,child-listener,parent-listener", order.join(","));
+                Assert.assertUndefined(console.forward);
+                Assert.assertUndefined(child.console.forward);
+            } finally {
+                frame.remove();
+            }
+        }});
+
+        Test.start({auto:true});
+    </script>
+  </head>
+  <body>
+  </body>
+</html>

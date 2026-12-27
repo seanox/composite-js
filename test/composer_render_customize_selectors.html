@@ -8,6 +8,12 @@
     
         Test.activate();
 
+        const consoleErrors = [];
+        console.listen((event, ...variants) => {
+            if (event === "error")
+                consoleErrors.push(variants);
+        });
+
         Object.use(window, "probeCondition", true);
         let probeSelectorCount = 0;
         let classSelectorCount = 0;
@@ -61,7 +67,7 @@
             Assert.assertTrue(classSelectorCount > 0);
             Assert.assertTrue(idSelectorCount > 0);
             Assert.assertTrue(compoundSelectorCount > 0);
-            Assert.assertFalse(String(console.output.error)
+            Assert.assertFalse(consoleErrors.map(variants => variants.join(", ")).join("\n")
                 .includes("selector.matches is not a function"));
         }});
 

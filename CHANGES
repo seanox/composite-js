@@ -83,9 +83,12 @@ CR: Scripting: Corrections and optimization
     - Addition of a dynamic cache with an active cleanup function
 CR: Test: Optimization and extension
     - Events: Faulty callbacks no longer cause the event queue to be aborted.
+    - Events: Rename Test.fire() to Test.emit().
     - Events: Reflection of the events (Test API and Composer) as window events.
       Requires Test.activate() -- for example, for use in test automation.
     - Expanding test automation with Playwright.
+    - Console output: Replace text buffers with synchronous events for supported
+      output methods; listener errors are reported through the native console.
 NT: Compatibility and Migration
     - Consolidation and maintenance release; internal optimizations with largely
       unchanged runtime behavior.
@@ -101,6 +104,11 @@ NT: Compatibility and Migration
     - Breaking API Changes: Namespace.create(), Math.unique(), and legacy object
       identification APIs removed or replaced. Scripting.eval() and
       Expression.eval() now require an explicit execution context.
+    - Test API: Remove console.output and console.output.clear(); use
+      console.listen(...) to observe console output.
+    - Test API: Remove public console.forward(); console events are forwarded
+      internally between active Test APIs in same-origin frames.
+    - Test API: Rename Test.fire() to Test.emit().
 
 2.0.0 20260829
 BF: Build: Optimizing npm access

@@ -35,6 +35,7 @@
 
     const PATTERN_EVENT = /^(?:test[A-Z][A-Za-z0-9]*|[a-z]+)$/;
 
+    const EVENT_ACTIVE = "testActive";
     const EVENT_FINISH = "testFinish";
     const EVENT_INTERRUPT = "testInterrupt";
     const EVENT_PERFORM = "testPerform";
@@ -52,11 +53,12 @@
          * is not possible.
          */
         activate() {
-            _activate();
+            _test_activate();
+            Test.fire(EVENT_ACTIVE)
         }
     });
 
-    const _activate = () => {
+    const _test_activate = () => {
 
         const _composer_emit = Composer.emit;
         Composer.emit = function(event, ...variants) {
@@ -75,6 +77,7 @@
             get PATTERN_EVENT() {return PATTERN_EVENT;},
 
             /** Constants of events */
+            get EVENT_ACTIVE() {return EVENT_ACTIVE;},
             get EVENT_FINISH() {return EVENT_FINISH;},
             get EVENT_INTERRUPT() {return EVENT_INTERRUPT;},
             get EVENT_PERFORM() {return EVENT_PERFORM;},
@@ -119,16 +122,15 @@
             },
             
             /**
-             * Internal method to trigger an event. All callback functions for
-             * this event are captured and delivered synchronously, including
-             * nested events. Listener errors are reported asynchronously.
-             * If the script is in a frame, the parent object is triggered after
-             * the current object.
+             * Emits an event. All callback functions for this event are
+             * captured and delivered synchronously, including nested events.
+             * Listener errors are reported asynchronously. If the script is in
+             * a frame, the parent object is triggered after the current object.
              * @param {string} event  see Test.EVENT_***
              * @param {Object} status metadata object with information about the
              *     test execution
              */
-            fire(event, status) {
+            emit(event, status) {
                 event = (event || "").trim();
                 if (!event)
                     return;
@@ -159,8 +161,8 @@
                     callbacks.push(...listeners.map(callback =>
                         () => callback(event, status)));
 
-                const context = parentContext("Test");
-                const forward = context && context.fire;
+                const context = _frame_parent_lookup("Test");
+                const forward = context && context.emit;
                 if (typeof forward === "function")
                     callbacks.push(() => forward.call(context, event, status));
                 for (const callback of callbacks)
@@ -261,7 +263,7 @@
                     return;
                 }
 
-                const numerical = (number, text) =>
+                const _monitor_format_count = (number, text) =>
                     `${number} ${text}${number !== 1 ? "s" : ""}`;
 
                 const worker = {
@@ -278,20 +280,20 @@
                 worker.monitor = (meta && meta.monitor) || {
                     start(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is started`
-                                + `, ${numerical(status.queue.size, "task")} in the queue`);
+                                + `, ${_monitor_format_count(status.queue.size, "task")} in the queue`);
                     },
                     suspend(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is suspended`
-                                + `, ${numerical(status.queue.length, "task")} still outstanding`);
+                                + `, ${_monitor_format_count(status.queue.length, "task")} still outstanding`);
                     },
                     resume(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is continued`
-                                + `, ${numerical(status.queue.size, "task")} in the queue`);
+                                + `, ${_monitor_format_count(status.queue.size, "task")} in the queue`);
                     },
                     interrupt(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is interrupted`
-                                + `\n\t${numerical(status.queue.size -status.queue.progress, "task")} still outstanding`
-                                + `\n\t${numerical(status.queue.faults, "fault")} were detected`
+                                + `\n\t${_monitor_format_count(status.queue.size -status.queue.progress, "task")} still outstanding`
+                                + `\n\t${_monitor_format_count(status.queue.faults, "fault")} were detected`
                                 + `\n\ttotal time ${Date.now() -status.queue.timing} ms`);
                     },
                     perform(status) {
@@ -306,17 +308,14 @@
                     },
                     finish(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is finished`
-                                + `\n\t${numerical(status.queue.size, "task")} were performed`
-                                + `\n\t${numerical(status.queue.faults, "fault")} were detected`
+                                + `\n\t${_monitor_format_count(status.queue.size, "task")} were performed`
+                                + `\n\t${_monitor_format_count(status.queue.faults, "fault")} were detected`
                                 + `\n\ttotal time ${Date.now() -status.queue.timing} ms`);
                     }
                 };
 
-                const isCurrent = () =>
-                    _worker === worker && !worker.interrupted;
-
-                const scheduleTask = task => {
-                    if (!isCurrent()
+                const _task_schedule = task => {
+                    if (!_worker_is_current(worker)
                             || worker.paused
                             || task.started
                             || task.scheduled)
@@ -325,7 +324,7 @@
                     task.scheduled = true;
                     Composer.asynchronous(() => {
                         task.scheduled = false;
-                        if (!isCurrent()
+                        if (!_worker_is_current(worker)
                                 || worker.paused
                                 || task.started)
                             return;
@@ -339,17 +338,17 @@
                         let result;
                         try {result = task.meta.test();
                         } catch (error) {
-                            completeTask(worker, task, true, error);
+                            _task_complete(worker, task, true, error);
                             return;
                         }
                         Promise.resolve(result).then(
-                            () => completeTask(worker, task),
-                            error => completeTask(worker, task, true, error));
+                            () => _task_complete(worker, task),
+                            error => _task_complete(worker, task, true, error));
                     });
                 };
 
                 worker.timeout = window.setInterval(() => {
-                    if (!isCurrent())
+                    if (!_worker_is_current(worker))
                         return;
 
                     const task = worker.task;
@@ -361,26 +360,26 @@
                         return;
 
                     const duration = Date.now() -task.timing;
-                    completeTask(worker, task, true,
+                    _task_complete(worker, task, true,
                         new Error(`Timeout occurred, expected ${task.meta.timeout} ms but was ${duration} ms`), true);
                 }, 25);
 
                 worker.interval = window.setInterval(() => {
-                    if (!isCurrent()
+                    if (!_worker_is_current(worker)
                             || worker.paused)
                         return;
 
                     if (!worker.started) {
                         worker.started = true;
-                        Test.fire(EVENT_START, createStatus(worker));
-                        if (!isCurrent()
+                        Test.emit(EVENT_START, _worker_status_create(worker));
+                        if (!_worker_is_current(worker)
                                 || worker.paused)
                             return;
                     }
 
                     if (worker.queue.lock) {
                         if (worker.task)
-                            scheduleTask(worker.task);
+                            _task_schedule(worker.task);
                         return;
                     }
 
@@ -403,15 +402,15 @@
                         if (typeof taskMeta.name === "string"
                                 && taskMeta.name.trim().length > 0)
                             worker.task.title += " " +taskMeta.name.replace(/[\x00-\x20]+/g, " ").trim();
-                        Test.fire(EVENT_PERFORM, createStatus(worker));
-                        scheduleTask(worker.task);
+                        Test.emit(EVENT_PERFORM, _worker_status_create(worker));
+                        _task_schedule(worker.task);
                         return;
                     }
 
                     window.clearInterval(worker.interval);
                     window.clearInterval(worker.timeout);
                     worker.finished = true;
-                    Test.fire(EVENT_FINISH, createStatus(worker));
+                    Test.emit(EVENT_FINISH, _worker_status_create(worker));
                     if (_worker === worker)
                         _worker = undefined;
                 }, 25);
@@ -430,7 +429,7 @@
                         || worker.paused)
                     throw new Error("Suspend is not available"); 
                 worker.paused = true;
-                Test.fire(EVENT_SUSPEND, createStatus(worker));
+                Test.emit(EVENT_SUSPEND, _worker_status_create(worker));
             },
             
             /** 
@@ -445,7 +444,7 @@
                         || !worker.paused)
                     throw new Error("Resume is not available"); 
                 worker.paused = false;
-                Test.fire(EVENT_RESUME, createStatus(worker));
+                Test.emit(EVENT_RESUME, _worker_status_create(worker));
             },
             
             /**
@@ -467,7 +466,7 @@
                     worker.task.scheduled = false;
                 }
                 worker.queue.lock = false;
-                Test.fire(EVENT_INTERRUPT, createStatus(worker));
+                Test.emit(EVENT_INTERRUPT, _worker_status_create(worker));
                 if (_worker === worker)
                     _worker = undefined;
             },
@@ -505,11 +504,11 @@
              * @returns {object} an object with status information, otherwise false
              */
             status() {
-                return createStatus(_worker);
+                return _worker_status_create(_worker);
             }
         };
 
-        const parentContext = name => {
+        const _frame_parent_lookup = name => {
             if (!parent || parent === window)
                 return;
             try {return parent[name];
@@ -519,10 +518,10 @@
             }
         };
 
-        const isCurrentWorker = worker =>
+        const _worker_is_current = worker =>
             _worker === worker && !worker.interrupted;
 
-        const createStatus = worker => {
+        const _worker_status_create = worker => {
             const status = {};
             if (worker && typeof worker.task === "object") {
                 status.task = {};
@@ -552,14 +551,14 @@
             return status;
         };
 
-        const errorText = value => {
+        const _error_text = value => {
             try {return String(value);
             } catch (error) {
-                return "Unprintable thrown value";
+                return "Unknown error";
             }
         };
 
-        const normalizeError = value => {
+        const _error_normalize = value => {
             try {
                 if (value instanceof Error) {
                     if (String(value.message || "").trim())
@@ -577,14 +576,14 @@
                 } catch (error) {
                 }
             if (!message) {
-                message = errorText(value).trim();
+                message = _error_text(value).trim();
                 if (!message)
                     message = "failed";
             }
             return new Error(message);
         };
 
-        const matchesExpected = (expected, value) => {
+        const _error_matches_expected = (expected, value) => {
             if (typeof expected === "function")
                 try {return value instanceof expected;
                 } catch (error) {
@@ -592,15 +591,15 @@
                 }
             try {
                 if (expected instanceof RegExp)
-                    return errorText(value).match(expected) !== null;
+                    return _error_text(value).match(expected) !== null;
             } catch (error) {
                 return false;
             }
             return false;
         };
 
-        const completeTask = (worker, task, thrown = false, value = undefined, timedOut = false) => {
-            if (!isCurrentWorker(worker)
+        const _task_complete = (worker, task, thrown = false, value = undefined, timedOut = false) => {
+            if (!_worker_is_current(worker)
                     || worker.task !== task
                     || task.completed)
                 return;
@@ -609,26 +608,26 @@
             task.running = false;
             task.duration = Date.now() -task.timing;
             if (timedOut)
-                task.error = normalizeError(value);
+                task.error = _error_normalize(value);
             else if (thrown) {
                 if (!task.meta.expected
-                        || !matchesExpected(task.meta.expected, value))
-                    task.error = normalizeError(value);
+                        || !_error_matches_expected(task.meta.expected, value))
+                    task.error = _error_normalize(value);
             } else if (task.meta.expected)
                 task.error = new Error("Assert error expected failed");
 
             if (!task.error
                     && task.timeout
                     && task.timeout < Date.now())
-                task.error = taskTimeoutError(task);
+                task.error = _task_timeout_error(task);
 
             if (task.error)
                 worker.queue.faults++;
             worker.queue.lock = false;
-            Test.fire(EVENT_RESPONSE, createStatus(worker));
+            Test.emit(EVENT_RESPONSE, _worker_status_create(worker));
         };
 
-        const taskTimeoutError = task =>
+        const _task_timeout_error = task =>
             new Error(`Timeout occurred, expected ${task.meta.timeout} ms but was ${task.duration} ms`);
 
         /** Backlog of created/registered test tasks */
@@ -645,31 +644,15 @@
 
         (() => {
 
-            // Redirection of the console level INFO, ERROR, WARN, LOG when
-            // using tests. The outputs are buffered for analysis and listeners
-            // can be implemented whose callback method is called at console
-            // outputs.
+            const _console_events = [
+                "assert", "debug", "dir", "dirxml", "error", "group",
+                "groupCollapsed", "info", "log", "table", "timeEnd", "timeLog",
+                "trace", "warn"
+            ];
 
-            /** Cache for analyzing console output */
-            const _output = {log:"", warn:"", error:"", info:""};
-
-            console.output = {
-                get log()   {return _output.log;},
-                get warn()  {return _output.warn;},
-                get error() {return _output.error;},
-                get info()  {return _output.info;}
-            };
-
-            /** Clears the cache from the console output. */
-            console.output.clear = () => {
-                _output.log   = "";
-                _output.warn  = "";
-                _output.error = "";
-                _output.info  = "";
-            };
-
-            /** Set of registered listeners for occurring console outputs. */
-            const _listeners = new Set();
+            const _console_listeners = new Set();
+            const _console_error = console.error;
+            const _console_forward = Symbol.for("_console_forward");
 
             /**
              * Registers a callback function for console output.
@@ -678,75 +661,54 @@
             console.listen = function(callback) {
                 if (typeof callback !== "function")
                     throw new TypeError("Invalid data type");
-                _listeners.add(callback);
+                _console_listeners.add(callback);
             };
 
             /**
-             * General method for redirecting console levels. If the script is
-             * in a frame, at the parent object it will also try to trigger this
-             * method. The parent object is always triggered after the current
-             * object. Captured callbacks are delivered synchronously, including
-             * nested output. Listener errors are logged directly to the original
-             * console to avoid recursive error notifications.
-             * @param {string} level
+             * Notifies listeners of a console event. For local console calls,
+             * the native method runs first. Forwarded events are not logged
+             * again.
+             * @param {string} event
+             * @param {function|null} callback
              * @param {Array} variants
-             * @param {Object} [output]
              */
-            console.forward = function(level, variants, output = null) {
+            const _console_event_callback = function(event, callback, variants) {
 
-                if (typeof level !== "string")
-                    throw new TypeError("Invalid data type");
-                if (output != null
-                        && typeof output !== "function")
-                    throw new TypeError("Invalid data type");
+                if (typeof callback === "function")
+                    callback.call(console, ...variants);
 
-                variants = Array.from(variants);
-                _output[level] += variants
-                    .map(value => value == null ? "" : String(value))
-                    .join(", ");
-                const callbacks = Array.from(_listeners, callback =>
-                    () => callback(level, ...variants));
-                if (output)
-                    callbacks.unshift(() => output(...variants));
-                const context = parentContext("console");
-                const forward = context && context.forward;
-                if (typeof forward === "function")
-                    callbacks.push(() => forward.call(context, level, variants));
+                const callbacks = Array.from(_console_listeners, callback =>
+                    () => callback(event, ...variants));
+                const context = _frame_parent_lookup("Test");
+                const receive = context && context[_console_forward];
+                if (typeof receive === "function")
+                    callbacks.push(() => receive(event, variants));
                 for (const callback of callbacks)
                     try {callback();
                     } catch (error) {
-                        Composer.asynchronous(() => _error(error));
+                        _console_error.call(console, error);
                     }
             };
 
-            /** Redirect for the level: LOG */
-            const _log = console.log;
-            console.log = function(...variants) {
-                console.forward("log", variants, _log);
-            };
+            // Frames share the symbol so receivers can deliver events without
+            // logging again.
+            const _console_event_forward = (event, variants) =>
+                _console_event_callback(event, null, variants);
+            Object.defineProperty(Test, _console_forward, {value:_console_event_forward});
 
-            /** Redirect for the level: WARN */
-            const _warn = console.warn;
-            console.warn = function(...variants) {
-                console.forward("warn", variants, _warn);
-            };
+            _console_events.forEach(event => {
+                const callback = console[event];
+                if (typeof callback !== "function")
+                    return;
+                console[event] = function(...variants) {
+                    _console_event_callback(event, callback, variants);
+                };
+            });
 
-            /** Redirect for the level: ERROR */
-            const _error = console.error;
-            console.error = function(...variants) {
-                console.forward("error", variants, _error);
-            };
-
-            /** Redirect for the level: INFO */
-            const _info = console.info;
-            console.info = function(...variants) {
-                console.forward("info", variants, _info);
-            };
-
-            /** In case of an error, it is forwarded to the console. */
+            // In case of an error, it is forwarded to the console.
             window.addEventListener("error", (event) => {
                 if (parent && parent !== window)
-                    console.forward("error", ((...variants) => variants)(event.message), null);
+                    _console_event_forward("error", [event.message]);
             });
         })();
 
@@ -1106,3 +1068,6 @@
         });
     }
 })();
+
+// TODO: Test + Doku EVENT_ACTIVE
+// TODO: Doku output/forward

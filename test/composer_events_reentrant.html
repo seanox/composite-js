@@ -29,6 +29,14 @@
     </script>
     <script src="composite-js-testing.js"></script>
     <script>
+        let reentrantOutput;
+        const originalLog = console.log;
+        console.log = function(...variants) {
+            if (variants[0] === "reentrant-output" && reentrantOutput)
+                reentrantOutput();
+            originalLog.call(this, ...variants);
+        };
+
         Test.activate();
         const monitor = {};
 
@@ -40,7 +48,7 @@
             };
             window.addEventListener("composerReentrantOuter", () => {
                 order.push("composer-window");
-                Test.fire("testReentrantInner", {});
+                Test.emit("testReentrantInner", {});
                 monitor.reentrantinner = () => order.push("wrong-monitor");
             }, {once:true});
             window.addEventListener("testReentrantInner", () =>
@@ -52,18 +60,20 @@
             });
             Composer.listen("composerReentrantOuter", () => {
                 order.push("composer-first");
-                console.forward("log", ["reentrant-output"], () => order.push("console-output"));
+                console.log("reentrant-output");
                 Composer.emit("composerReentrantInner");
             });
             Composer.listen("composerReentrantOuter", () => order.push("composer-last"));
             Composer.listen("composerReentrantInner", () => order.push("composer-inner"));
             try {
+                reentrantOutput = () => order.push("console-output");
                 Composer.emit("composerReentrantOuter");
                 Assert.assertEquals(
                     "composer-window,monitor,test-window,test-listener,composer-first,"
                         + "console-output,console-listener,composer-inner,composer-last",
                     order.join(","));
             } finally {
+                reentrantOutput = undefined;
                 delete monitor.reentrantinner;
             }
         }});
@@ -72,7 +82,7 @@
             [Composer, Test].forEach((api, index) => {
                 const event = index ? "testReentrantSnapshot" : "composerReentrantSnapshot";
                 const order = [];
-                const emit = index ? api.fire : api.emit;
+                const emit = api.emit;
                 const repeated = (event, depth) => order.push("repeat" + depth);
                 api.listen(event, (event, depth) => {
                     order.push("first" + depth);
@@ -106,7 +116,7 @@
                 order.push("first" + depth);
                 if (depth !== 0)
                     return;
-                console.forward("log", [message, 1]);
+                console.log(message, 1);
                 console.listen((level, message) => {
                     if (message === "reentrant-console")
                         order.push("late");
@@ -114,7 +124,7 @@
             });
             console.listen(repeated);
             console.listen(repeated);
-            console.forward("log", ["reentrant-console", 0]);
+            console.log("reentrant-console", 0);
             Assert.assertEquals("first0,first1,last,last", order.join(","));
         }});
 
@@ -156,7 +166,7 @@
             });
             try {
                 Composer.emit("composerReentrantFailure");
-                console.forward("error", ["reentrant-console-error"]);
+                console.error("reentrant-console-error");
                 Composer.emit("composerReentrantAfterFailure");
                 Assert.assertEquals("nested,remaining,console-remaining,nested", order.join(","));
                 await new Promise(resolve => setTimeout(resolve, 50));
@@ -238,7 +248,7 @@
                     order.push("returned");
                 });
                 Test.listen("testReentrantMount", () => order.push("remaining"));
-                Test.fire("testReentrantMount", {});
+                Test.emit("testReentrantMount", {});
                 Assert.assertEquals("request,mount,returned,remaining", order.join(","));
                 Assert.assertEquals("first", input.value);
                 order.length = 0;
@@ -347,11 +357,11 @@
                 child.Test.listen("testReentrantFrameInner", () => order.push("child-inner"));
                 Test.listen("testReentrantFrameOuter", () => {
                     order.push("parent-first");
-                    child.Test.fire("testReentrantFrameInner", {});
+                    child.Test.emit("testReentrantFrameInner", {});
                 });
                 Test.listen("testReentrantFrameOuter", () => order.push("parent-last"));
                 Test.listen("testReentrantFrameInner", () => order.push("parent-inner"));
-                child.Test.fire("testReentrantFrameOuter", {});
+                child.Test.emit("testReentrantFrameOuter", {});
                 Assert.assertEquals(
                     "child-outer,parent-first,child-inner,parent-inner,parent-last", order.join(","));
             } finally {
@@ -452,8 +462,8 @@
                 observed.push(fromConsole.textContent);
             });
             try {
-                Test.fire("testIndependentRender", {});
-                console.forward("log", ["independent-render"]);
+                Test.emit("testIndependentRender", {});
+                console.log("independent-render");
                 Assert.assertEquals("rendered,rendered", observed.join(","));
                 Assert.assertUndefined(Composer.dispatch);
             } finally {

@@ -40,9 +40,10 @@
      * @throws {Error} In case of an invalid path or resource loading failure
      */
     const _require = (path) => {
-        if (typeof path !== "string"
-                || !path.trim())
+        if (typeof path !== "string")
             throw new TypeError("Invalid path");
+        if (!path.trim())
+            throw new Error("Invalid path");
         if (!path.match(PATTERN_REQUIRE))
             throw new Error("Invalid path: " + path);
         return Composer.load("raw://" + Composer.MODULES + "/" + path + ".js", true);
@@ -72,9 +73,10 @@
                 || typeof object !== "object")
             throw new TypeError("Invalid object");
         if (namespace !== undefined) {
-            if (typeof namespace !== "string"
-                    || !namespace.trim())
+            if (typeof namespace !== "string")
                 throw new TypeError("Invalid namespace");
+            if (!namespace.trim())
+                throw new Error("Invalid namespace");
             if (!namespace.match(PATTERN_NAMESPACE))
                 throw new Error("Invalid namespace: " + namespace);
             const levels = namespace.split(".");
@@ -99,9 +101,10 @@
      * @throws {Error} If the namespace is invalid
      */
     const _use = (namespace) => {
-        if (typeof namespace !== "string"
-                || !namespace.trim())
+        if (typeof namespace !== "string")
             throw new TypeError("Invalid namespace");
+        if (!namespace.trim())
+            throw new Error("Invalid namespace");
         if (!namespace.match(PATTERN_NAMESPACE))
             throw new Error("Invalid namespace: " + namespace);
         Object.use(window, namespace);

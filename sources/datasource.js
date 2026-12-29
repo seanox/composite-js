@@ -50,7 +50,7 @@
     const _fetch = (locator, cache) => {
 
         if (typeof locator !== "string")
-            throw new Error("Invalid locator: " + String(locator));
+            throw new TypeError("Invalid locator");
         const source = locator;
         locator = Locator.parse(locator);
         if (![LOCATOR_SCHEMA_XML, LOCATOR_SCHEMA_XSLT].includes(locator.schema))
@@ -161,7 +161,7 @@
                 throw new Error("Locale not available");
 
             if (typeof locale !== "string")
-                throw new TypeError("Invalid locale: " + typeof locale);        
+                throw new TypeError("Invalid locale");
             
             locale = (locale || "").trim().toLowerCase();
             if (!locale
@@ -183,26 +183,26 @@
          *
          * The method has the following various signatures:
          *     DataSource.transform(xml);
-         *     DataSource.transform(xml, meta);
+         *     DataSource.transform(xml, metadata);
          *     DataSource.transform(xml, style);
-         *     DataSource.transform(xml, style, meta);
+         *     DataSource.transform(xml, style, metadata);
          *
          * @param {string|XMLDocument} xml Locator or XML document to be
          *     transformed
          * @param {string|XMLDocument} [style] Optional locator or XMLDocument
          *     that is used as a stylesheet for transformation
-         * @param {Object} [meta] Optional parameters for the XSLT processor
+         * @param {Object} [metadata] Optional parameters for the XSLT processor
          * @returns {DocumentFragment} The transformation result as a
          *     DocumentFragment
          * @throws {Error} In case of invalid arguments
          */
         transform(...variants) {
 
-            let {xml, style, meta} = Arguments.bind(variants, [
+            let {xml, style, metadata} = Arguments.bind(variants, [
                 {xml: [String, XMLDocument]},
                 {xml: [String, XMLDocument], style: [String, XMLDocument]},
-                {xml: [String, XMLDocument], meta: [Object]},
-                {xml: [String, XMLDocument], style: [String, XMLDocument], meta: [Object]}
+                {xml: [String, XMLDocument], metadata: [Object]},
+                {xml: [String, XMLDocument], style: [String, XMLDocument], metadata: [Object]}
             ]);
 
             if (typeof xml === "string") {
@@ -241,10 +241,10 @@
 
             const processor = new XSLTProcessor();
             processor.importStylesheet(style);
-            if (typeof meta === "object") {
-                const set = typeof meta[Symbol.iterator] !== "function" ? Object.entries(meta) : meta
+            if (typeof metadata === "object") {
+                const set = typeof metadata[Symbol.iterator] !== "function" ? Object.entries(metadata) : metadata
                 for (const [key, value] of set)
-                    if (typeof meta[key] !== "function")
+                    if (typeof metadata[key] !== "function")
                         processor.setParameter(null, key, value);
             }
 
@@ -319,7 +319,8 @@
          * @returns {XMLDocument|string|boolean|number|NodeList|null}
          *     The fetched data as an XMLDocument. When using XPath, it can be
          *     boolean, number, string, NodeList or null.
-         * @throws {Error} In case of invalid arguments, resource URL or
+         * @throws {TypeError} If the locator is not a string
+         * @throws {Error} In case of an invalid locator, resource URL or
          *     response data
          */
         fetch(locator) {
@@ -356,7 +357,7 @@
                 ? [variants[0], variants.slice(1)] : ["collection", variants];
             locators = locators.map(entry => {
                 if (typeof entry !== "string")
-                    throw new TypeError(`Invalid xml locator: ${typeof entry}`);
+                    throw new TypeError("Invalid xml locator");
                 return Locator.parse(LOCATOR_SCHEMA_XML, entry).uri;
             });
 

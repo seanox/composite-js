@@ -50,7 +50,7 @@
                     failure = error;
                 }
                 Assert.assertTrue(failure instanceof Error);
-                Assert.assertEquals("Invalid require: " + value, failure.message);
+                Assert.assertEquals(value.trim() ? "Invalid path: " + value : "Invalid path", failure.message);
             }
         }});
 

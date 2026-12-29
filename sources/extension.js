@@ -43,10 +43,11 @@
      * This syntax will be simplified and corrected in the build process for the
      * releases.
      *
-     * @param {string|null} context Context of object or function to manipulate
-     *     If null, only the payload is returned.
+     * @param {string|null|undefined} context Context of object or function to
+     *     manipulate. If null or undefined, only the payload is returned.
      * @param {*} payload Payload to assign to the context
      * @returns {*} Assigned payload
+     * @throws {TypeError} If context is not a string, null or undefined
      * @throws {Error} If the compliant function or context is already exists
      */
     if (window.compliant !== undefined)
@@ -55,6 +56,8 @@
         if (context === null
                 || context === undefined)
             return payload;
+        if (typeof context !== "string")
+            throw new TypeError("Invalid context");
         if (new Function(`return typeof ${context}`)() !== "undefined")
             throw new Error("JavaScript incompatibility detected for: " + context);
         if (context.match(/^[a-zA-Z_$][a-zA-Z0-9_$]*$/))
@@ -128,14 +131,14 @@
         bind(values, signatures) {
 
             if (!Array.isArray(values))
-                throw new TypeError(`Invalid values: ${typeof values}`);
+                throw new TypeError("Invalid values");
             if (!Array.isArray(signatures))
-                throw new TypeError(`Invalid signatures: ${typeof signatures}`);
+                throw new TypeError("Invalid signatures");
 
             const signatureNames = signatures.map(signature => {
                 if (signature === null
                         || typeof signature !== "object")
-                    throw new TypeError(`Invalid signature: ${typeof signature}`);
+                    throw new TypeError("Invalid signature");
                 const names = Object.keys(signature);
                 names.forEach(name => {
                     const types = signature[name];
@@ -160,14 +163,7 @@
                 const name = signatureNames[0] && signatureNames[0][0];
                 if (name === undefined)
                     throw new TypeError("Invalid arguments");
-                const value = values[0];
-                const type = value === null ? "null"
-                    : value instanceof Element ? "Element"
-                    : typeof value === "object"
-                            && typeof value.constructor === "function"
-                            && value.constructor.name
-                        ? value.constructor.name : typeof value;
-                throw new TypeError(`Invalid ${name}: ${type}`);
+                throw new TypeError(name ? `Invalid ${name}` : "Invalid argument");
             }
 
             for (let index = 0; index < length; index++) {
@@ -188,15 +184,8 @@
                                 return value !== null && typeof value === "object";
                             return value instanceof type;
                         }));
-                if (candidates.length === 0) {
-                    const type = value === null ? "null"
-                        : value instanceof Element ? "Element"
-                        : typeof value === "object"
-                                && typeof value.constructor === "function"
-                                && value.constructor.name
-                            ? value.constructor.name : typeof value;
-                    throw new TypeError(`Invalid ${name}: ${type}`);
-                }
+                if (candidates.length === 0)
+                    throw new TypeError(name ? `Invalid ${name}` : "Invalid argument");
             }
 
             const result = {};
@@ -258,7 +247,7 @@
     const _object_path_split = (path) => {
 
         if (typeof path !== "string")
-            throw new TypeError(`Invalid object path: ${typeof path}`);
+            throw new TypeError("Invalid object path");
 
         const tokens = ["\0"];
         const mask = text => `\0${tokens.push(text) - 1}\0`;
@@ -297,7 +286,7 @@
                 return path + (path && !bracket ? "." : "")
                     + (bracket ? `[${name}]` : name);
             }, "");
-            throw new TypeError(`Unsupported object node: ${path || "<root>"} (${type})`);
+            throw new TypeError("Unsupported object node");
         }
     };
 
@@ -339,11 +328,11 @@
 
         const explicit = typeof root === "object";
         if (value !== undefined && !explicit)
-            throw new TypeError(`Invalid object root: ${typeof root}`);
+            throw new TypeError("Invalid object root");
         let object = explicit ? root : undefined;
         if (!explicit && root !== undefined) {
             if (path !== undefined)
-                throw new TypeError(`Invalid object root: ${typeof root}`);
+                throw new TypeError("Invalid object root");
             path = root;
         }
         const levels = path === undefined ? [] : _object_path_split(path);
@@ -694,10 +683,14 @@
      * a slash but ends without it.
      * @param {...string} paths Paths to be combined
      * @returns {string} The combined path.
+     * @throws {TypeError} If a path is not a string
      */
     compliant("window.location.combine");
-    compliant(null, window.location.combine = (...paths) =>
-        "/" + paths.join("/")
+    compliant(null, window.location.combine = (...paths) => {
+        if (paths.some(path => typeof path !== "string"))
+            throw new TypeError("Invalid path");
+        return "/" + paths.join("/")
             .replace(/[\/\\]+/g, "/")
-            .replace(/(^\/+)|(\/+$)/g, ""));
+            .replace(/(^\/+)|(\/+$)/g, "");
+    });
 })();

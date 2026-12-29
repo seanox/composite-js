@@ -40,10 +40,11 @@
      * @throws {Error} In case of an invalid path or resource loading failure
      */
     const _require = (path) => {
-        if (typeof path !== "string")
-            throw new TypeError("Invalid require: " + typeof path);
+        if (typeof path !== "string"
+                || !path.trim())
+            throw new TypeError("Invalid path");
         if (!path.match(PATTERN_REQUIRE))
-            throw new Error("Invalid require: " + path);
+            throw new Error("Invalid path: " + path);
         return Composer.load("raw://" + Composer.MODULES + "/" + path + ".js", true);
     };
 
@@ -69,12 +70,13 @@
 
         if (object === null
                 || typeof object !== "object")
-            throw new TypeError("Invalid expose: " + (object === null ? "null" : typeof object));
+            throw new TypeError("Invalid object");
         if (namespace !== undefined) {
-            if (typeof namespace !== "string")
-                throw new TypeError("Invalid expose namespace: " + typeof namespace);
+            if (typeof namespace !== "string"
+                    || !namespace.trim())
+                throw new TypeError("Invalid namespace");
             if (!namespace.match(PATTERN_NAMESPACE))
-                throw new Error("Invalid expose namespace: " + namespace);
+                throw new Error("Invalid namespace: " + namespace);
             const levels = namespace.split(".");
             const name = levels.pop();
             const parent = levels.length ? Object.use(window, levels.join(".")) : window;
@@ -92,16 +94,17 @@
 
     /**
      * Creates a namespace if it does not already exist.
-     * @param {string} use Dot-separated namespace
+     * @param {string} namespace Dot-separated namespace
      * @throws {TypeError} If the argument is not a string
      * @throws {Error} If the namespace is invalid
      */
-    const _use = (use) => {
-        if (typeof use !== "string")
-            throw new TypeError("Invalid use: " + typeof use);
-        if (!use.match(PATTERN_NAMESPACE))
-            throw new Error("Invalid use: " + use);
-        Object.use(window, use);
+    const _use = (namespace) => {
+        if (typeof namespace !== "string"
+                || !namespace.trim())
+            throw new TypeError("Invalid namespace");
+        if (!namespace.match(PATTERN_NAMESPACE))
+            throw new Error("Invalid namespace: " + namespace);
+        Object.use(window, namespace);
     };
 
     /**
@@ -136,9 +139,9 @@
 
         if (context === null
                 || typeof context !== "object")
-            throw new TypeError("Invalid context: " + typeof context);
+            throw new TypeError("Invalid context");
         if (typeof script !== "string")
-            throw new TypeError("Invalid script: " + typeof script);
+            throw new TypeError("Invalid script");
 
         if (!script.trim())
             return;

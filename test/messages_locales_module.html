@@ -48,7 +48,8 @@
             ["overwrite.blocked.child", "overwrite.frozen", "overwrite.toString", ...invalidKeys]
                 .forEach(key => Assert.assertFalse(Object.prototype.hasOwnProperty.call(Messages, key)));
             invalidKeys.forEach(key =>
-                Assert.assertTrue(warnings.some(error => error.message === "Invalid message key: " + key)));
+                Assert.assertTrue(warnings.some(error =>
+                    error.message === "Invalid message key" + (key ? ": " + key : ""))));
             Assert.assertEquals(7, messages.overwrite.blocked);
             Assert.assertSame(label, messages.overwrite.title);
             Messages["overwrite.title"] = "assigned";

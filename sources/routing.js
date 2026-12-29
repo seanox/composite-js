@@ -114,7 +114,7 @@
             if (path === undefined
                     || (typeof path !== "string"
                             && path !== null))
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             path = Path.normalize(path);
             if (path === null
                     || path === Browser.location)
@@ -164,9 +164,9 @@
         approve(path, composite) {
 
             if (typeof path !== "string")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             if (typeof composite !== "string")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid composite");
 
             path = Path.normalize(path);
             if (path === null
@@ -214,10 +214,10 @@
         customize(path, actor) {
             if (typeof path !== "string"
                     && !(path instanceof RegExp))
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             if (actor == null
                     || typeof actor !== "function")
-                throw new TypeError("Invalid object type");
+                throw new TypeError("Invalid actor");
             _interceptors.push({path:path, actor:actor});
         },
 
@@ -521,11 +521,12 @@
 
             if (path === undefined
                     || (typeof path !== "string"
-                            && path !== null)
-                    || compare === undefined
+                            && path !== null))
+                throw new TypeError("Invalid path");
+            if (compare === undefined
                     || (typeof compare !== "string")
                             && compare !== null)
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid compare");
 
             if (path == null
                     || path.length <= 0
@@ -559,7 +560,7 @@
             if (path === undefined
                     || (typeof path !== "string")
                             && path !== null)
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
 
             path = Path.normalize(path);
             if (!Routing.location
@@ -625,7 +626,7 @@
                 if (item == null
                         || typeof item === "string")
                     return true;
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             });
 
             variants = variants.filter((item, index) =>

@@ -202,7 +202,7 @@
                 let resumedPerform = false;
                 let resumedResponse = false;
                 Test.listen(Test.EVENT_PERFORM, (event, status) => {
-                    if (status.task.meta.name === "pause-perform") {
+                    if (status.task.metadata.name === "pause-perform") {
                         Test.suspend();
                         setTimeout(() => {
                             resumedPerform = true;
@@ -211,7 +211,7 @@
                     }
                 });
                 Test.listen(Test.EVENT_RESPONSE, (event, status) => {
-                    if (status.task.meta.name === "pause-response") {
+                    if (status.task.metadata.name === "pause-response") {
                         Test.suspend();
                         setTimeout(() => {
                             resumedResponse = true;

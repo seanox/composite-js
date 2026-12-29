@@ -33,7 +33,7 @@
 
         [[null], [{}], ["xml://datasource_collect_a", null]].forEach(locators =>
             Test.create({name:"collect rejects invalid inputs " + JSON.stringify(locators),
-                expected:/\bInvalid xml locator: object/i, test() {
+                expected:/\bInvalid xml locator$/i, test() {
                     DataSource.collect(...locators);
                 }}));
 

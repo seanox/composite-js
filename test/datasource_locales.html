@@ -31,8 +31,8 @@
             ["xxx", /\bLocale not available/i],
             ["", /\bLocale not available/i],
             [" ", /\bLocale not available/i],
-            [undefined, /\bInvalid locale: undefined/i],
-            [null, /\bInvalid locale: object/i]
+            [undefined, /\bInvalid locale$/i],
+            [null, /\bInvalid locale$/i]
         ].forEach(([locale, expected]) =>
             Test.create({name:"localize rejects " + JSON.stringify(locale), expected, test() {
                 DataSource.localize(locale);

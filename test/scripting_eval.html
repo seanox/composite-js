@@ -63,7 +63,7 @@
                         error = exception;
                     }
                     Assert.assertTrue(path, error instanceof Error);
-                    Assert.assertEquals("Invalid require: " + path, error.message);
+                    Assert.assertEquals(path.trim() ? "Invalid path: " + path : "Invalid path", error.message);
                 }
                 Assert.assertEquals(0, loads.length);
             } finally {

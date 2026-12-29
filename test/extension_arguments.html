@@ -90,7 +90,7 @@
         });
 
         Test.create({name: "Empty type list",
-                expected: /^TypeError: Invalid name: string$/, test() {
+                expected: /^TypeError: Invalid name$/, test() {
             Arguments.bind(["name"], [{name: []}]);
         }});
 
@@ -183,22 +183,22 @@
             [document.createElement("div"), "Element"]
         ].forEach(([value, type]) => {
             Test.create({name: "Type mismatch diagnostic: " + type,
-                    expected: new RegExp("^TypeError: Invalid name: " + type + "$"), test() {
+                    expected: /^TypeError: Invalid name$/, test() {
                 Arguments.bind([value], [{name: [String]}, {alternative: [String]}]);
             }});
             Test.create({name: "Count mismatch diagnostic: " + type,
-                    expected: new RegExp("^TypeError: Invalid name: " + type + "$"), test() {
+                    expected: /^TypeError: Invalid name$/, test() {
                 Arguments.bind([value], [{name: [String], count: [Number]}]);
             }});
         });
 
         Test.create({name: "Primitive string diagnostic",
-                expected: /^TypeError: Invalid name: string$/, test() {
+                expected: /^TypeError: Invalid name$/, test() {
             Arguments.bind(["name"], [{name: [Number]}]);
         }});
 
         Test.create({name: "Error key comes from first surviving candidate",
-                expected: /^TypeError: Invalid count: boolean$/, test() {
+                expected: /^TypeError: Invalid count$/, test() {
             Arguments.bind(["name", false], [
                 {first: [Number], ignored: [String]},
                 {name: [String], count: [Number]},
@@ -207,7 +207,7 @@
         }});
 
         Test.create({name: "No fallback to shorter signature after truncation",
-                expected: /^TypeError: Invalid count: boolean$/, test() {
+                expected: /^TypeError: Invalid count$/, test() {
             Arguments.bind(["name", false, "ignored"], [
                 {short: [String]},
                 {name: [String], count: [Number]}
@@ -215,7 +215,7 @@
         }});
 
         Test.create({name: "Count gap uses first key of first signature",
-                expected: /^TypeError: Invalid short: string$/, test() {
+                expected: /^TypeError: Invalid short$/, test() {
             Arguments.bind(["name", 123], [
                 {short: [String]},
                 {name: [String], count: [Number], flag: [Boolean]}
@@ -223,7 +223,7 @@
         }});
 
         Test.create({name: "Missing argument diagnostic",
-                expected: /^TypeError: Invalid name: undefined$/, test() {
+                expected: /^TypeError: Invalid name$/, test() {
             Arguments.bind([], [{name: [String]}]);
         }});
 
@@ -238,7 +238,7 @@
         }});
 
         Test.create({name: "Empty string is a valid diagnostic key",
-                expected: /^TypeError: Invalid : undefined$/, test() {
+                expected: /^TypeError: Invalid argument$/, test() {
             Arguments.bind([], [{"": [String]}]);
         }});
 

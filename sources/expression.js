@@ -78,20 +78,20 @@
 
             if (variants.length < 2)
                 if (variants.length < 1)
-                    throw new TypeError("Invalid context: undefined");
-                else throw new TypeError("Invalid script: undefined");
+                    throw new TypeError("Invalid context");
+                else throw new TypeError("Invalid script");
             const [context, variable, script] = variants.length === 2
                 ? [variants[0], undefined, variants[1]]
                 : variants;
 
             if (context === null
                     || typeof context !== "object")
-                throw new TypeError("Invalid context: " + typeof context);
+                throw new TypeError("Invalid context");
             if (typeof script !== "string")
-                throw new TypeError("Invalid script: " + typeof script);
+                throw new TypeError("Invalid script");
             if (variable !== undefined
                     && typeof variable !== "string")
-                throw new TypeError("Invalid variable: " + typeof variable);
+                throw new TypeError("Invalid variable");
 
             try {return {variable, result: Scripting.eval(context, script)};
             } catch (error) {

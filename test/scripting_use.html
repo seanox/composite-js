@@ -46,7 +46,7 @@
                     failure = error;
                 }
                 Assert.assertTrue(failure instanceof Error);
-                Assert.assertEquals("Invalid use: " + value, failure.message);
+                Assert.assertEquals(value.trim() ? "Invalid namespace: " + value : "Invalid namespace", failure.message);
             }
         }});
 

@@ -86,16 +86,16 @@
             Assert.assertEquals("#f", Path.normalize("httpx://local#x#y#z", "httpx://local######f"));
         }});
 
-        Test.create({expected:/\bInvalid data type/i, test() {
+        Test.create({expected:/\bInvalid path$/i, test() {
             Path.normalize({});
         }});
-        Test.create({expected:/\bInvalid data type/i, test() {
+        Test.create({expected:/\bInvalid path$/i, test() {
             Path.normalize(true);
         }});
-        Test.create({expected:/\bInvalid data type/i, test() {
+        Test.create({expected:/\bInvalid path$/i, test() {
             Path.normalize("#", {});
         }});
-        Test.create({expected:/\bInvalid data type/i, test() {
+        Test.create({expected:/\bInvalid path$/i, test() {
             Path.normalize("#", true);
         }});
 

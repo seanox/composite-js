@@ -114,7 +114,7 @@
             if (path === undefined
                     || (typeof path !== "string"
                             && path !== null))
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             path = Path.normalize(path);
             if (path === null
                     || path === Browser.location)
@@ -164,9 +164,9 @@
         approve(path, composite) {
 
             if (typeof path !== "string")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             if (typeof composite !== "string")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid composite");
 
             path = Path.normalize(path);
             if (path === null
@@ -214,10 +214,10 @@
         customize(path, actor) {
             if (typeof path !== "string"
                     && !(path instanceof RegExp))
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             if (actor == null
                     || typeof actor !== "function")
-                throw new TypeError("Invalid object type");
+                throw new TypeError("Invalid actor");
             _interceptors.push({path:path, actor:actor});
         },
 
@@ -225,24 +225,28 @@
          * Determines the closest matching location in relation to the closest
          * composite to the current location. If Routing is inactive, the method
          * will be returned undefined.
-         * @param {(boolean|Object)} [meta=false] optional true or a metadata
-         *     object to be filled; in both cases, a metadata object with locate
-         *     and, if available, an array with data is also returned
+         * @param {(boolean|Object|null)} [metadata=false] optional true or a
+         *     metadata object to be filled; in both cases, a metadata object
+         *     with locate and, if available, an array with data is returned
          * @returns {string|undefined|Object} the resolved location if Routing
          *     is active; otherwise, returns undefined
+         * @throws {TypeError} If metadata has an invalid type and Routing is active
          */
-        locate(meta = false) {
+        locate(metadata = false) {
             if (!_routing_active)
                 return undefined;
+            if (metadata != null && typeof metadata !== "boolean"
+                    && typeof metadata !== "object")
+                throw new TypeError("Invalid metadata");
             const location = _lookup(Routing.location || "#");
-            if ((meta == null || typeof meta !== "object")
-                    && meta !== true)
+            if ((metadata == null || typeof metadata !== "object")
+                    && metadata !== true)
                 return location.locate;
-            if (typeof meta !== "object")
-                meta = {};
-            meta.locate = location.locate;
-            meta.data = location.data;
-            return meta;
+            if (typeof metadata !== "object")
+                metadata = {};
+            metadata.locate = location.locate;
+            metadata.data = location.data;
+            return metadata;
         }
     });
 
@@ -521,11 +525,12 @@
 
             if (path === undefined
                     || (typeof path !== "string"
-                            && path !== null)
-                    || compare === undefined
+                            && path !== null))
+                throw new TypeError("Invalid path");
+            if (compare === undefined
                     || (typeof compare !== "string")
                             && compare !== null)
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid compare");
 
             if (path == null
                     || path.length <= 0
@@ -559,7 +564,7 @@
             if (path === undefined
                     || (typeof path !== "string")
                             && path !== null)
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
 
             path = Path.normalize(path);
             if (!Routing.location
@@ -625,7 +630,7 @@
                 if (item == null
                         || typeof item === "string")
                     return true;
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid path");
             });
 
             variants = variants.filter((item, index) =>

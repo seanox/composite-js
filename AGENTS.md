@@ -256,6 +256,11 @@ required behavior and invariants, non-goals, observable outcomes, error cases
 and tests. Leave implementation open unless constrained by architecture,
 compatibility or existing contracts.
 
+Write all specifications in German as target contracts. Distinguish required
+behavior from the current implementation and identify applicable exceptions.
+Keep specifications technically concise; use bullet points where sufficient
+without sacrificing precision or completeness.
+
 Use the Micro-Spec to guide tests and implementation, reduce ambiguity and make
 AI-generated code more verifiable. It does not guarantee correctness.
 

@@ -73,7 +73,8 @@
          * @param {string|URL} [value] Locator when a target is specified
          * @returns {{uri:string, schema:string, path:string, query:string|undefined}}
          *     Parsed locator metadata object
-         * @throws {Error} In case of invalid locator syntax
+         * @throws {TypeError} If an argument has an invalid type
+         * @throws {Error} In case of an invalid target or locator syntax
          */
         parse(...variants) {
 
@@ -93,9 +94,10 @@
                     source = source.substring(0, source.length - value.hash.length);
             }
 
-            if (typeof source !== "string"
-                    || !source.trim())
+            if (typeof source !== "string")
                 throw new Error(`Invalid locator: ${String(value)}`);
+            if (!source.trim())
+                throw new Error("Invalid locator");
 
             const match = source.match(/^([a-z][a-z0-9+.-]*):/i);
             if (!match)
@@ -105,7 +107,8 @@
                 throw new Error(`Unsupported schema: ${source}`);
             if (hasTarget
                     && schema !== target)
-                throw new Error(`Invalid ${target} locator: ${source}`);
+                throw new Error(target
+                    ? `Invalid ${target} locator: ${source}` : "Invalid target");
 
             const tail = source.substring(match[0].length);
             if (!tail.startsWith("/"))

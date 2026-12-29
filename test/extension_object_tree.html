@@ -150,26 +150,25 @@
 
         Test.create({test() {
             for (const value of [null, "", 123, false, () => {}, Symbol("node"), BigInt(1)]) {
-                const type = value === null ? "null" : typeof value;
                 const root = {a: {b: {c: value}}};
                 objectTreeNodes.a = root.a;
                 for (const method of [Object.lookup, Object.exists, Object.use]) {
                     assertError(method, [root, "a.b.c.child"],
-                        `Unsupported object node: a.b.c (${type})`);
+                        "Unsupported object node: a.b.c");
                     assertError(method, ["objectTreeNodes.a.b.c.child"],
-                        `Unsupported object node: objectTreeNodes.a.b.c (${type})`);
+                        "Unsupported object node: objectTreeNodes.a.b.c");
                 }
                 assertError(Object.use, [root, "a.b.c"],
-                    `Unsupported object node: a.b.c (${type})`);
+                    "Unsupported object node: a.b.c");
                 Assert.assertSame(value, root.a.b.c);
             }
             assertError(Object.use, ["objectTreeNull"],
-                "Unsupported object node: objectTreeNull (null)");
+                "Unsupported object node: objectTreeNull");
             assertError(Object.lookup, ["objectTreeNull.child"],
-                "Unsupported object node: objectTreeNull (null)");
+                "Unsupported object node: objectTreeNull");
             Assert.assertEquals(0, Object.keys(window.objectTreeNull).length);
             for (const method of [Object.use, Object.lookup, Object.exists])
-                assertError(method, [null], "Unsupported object node: <root> (null)");
+                assertError(method, [null], "Unsupported object node: <root>");
         }});
 
         Test.create({test() {
@@ -417,21 +416,21 @@
             const root = {items: [null], quoted: {"x\ny": false}};
             for (const method of [Object.use, Object.lookup, Object.exists]) {
                 assertError(method, [root, "items[0].child"],
-                    "Unsupported object node: items[0] (null)");
+                    "Unsupported object node: items[0]");
                 assertError(method, [root, 'quoted["x\\ny"].child'],
-                    'Unsupported object node: quoted["x\\ny"] (boolean)');
+                    'Unsupported object node: quoted["x\\ny"]');
                 assertError(method, [root, "quoted.'x\\ny'.child"],
-                    'Unsupported object node: quoted."x\\ny" (boolean)');
+                    'Unsupported object node: quoted."x\\ny"');
             }
         }});
 
         Test.create({name: "Tree methods retain argument type validation", test() {
             for (const method of [Object.use, Object.lookup, Object.exists]) {
                 for (const value of [false, 1, () => {}, Symbol("invalid")])
-                    assertError(method, [value], `Invalid object path: ${typeof value}`);
+                    assertError(method, [value], "Invalid object path");
                 const root = {};
                 for (const value of [0, 10]) {
-                    assertError(method, [root, value], "Invalid object path: number");
+                    assertError(method, [root, value], "Invalid object path");
                 }
                 Assert.assertEquals(0, Object.keys(root).length);
             }
@@ -480,9 +479,9 @@
                 Assert.assertEquals(method === Object.use ? 3 : 2, method.length);
                 const root = {};
                 assertError(method, ["objectTreeConst", "a"],
-                    "Invalid object root: string");
+                    "Invalid object root");
                 assertError(method, ["objectTreeConst", "a", "b"],
-                    "Invalid object root: string");
+                    "Invalid object root");
                 Assert.assertSame(method === Object.exists ? true : root,
                     method(root, undefined));
                 Assert.assertSame(method === Object.exists ? false : undefined,
@@ -524,9 +523,8 @@
             Assert.assertUndefined(Object.use(undefined, undefined, undefined));
             for (const value of [null, false, 0, ""]) {
                 root.existing = value;
-                const type = value === null ? "null" : typeof value;
                 assertError(Object.use, [root, "existing", undefined],
-                    `Unsupported object node: existing (${type})`);
+                    "Unsupported object node: existing");
                 Assert.assertSame(value, root.existing);
             }
             const container = {};
@@ -568,9 +566,8 @@
             }
             for (const value of [null, false, 10, "text", () => {}]) {
                 root.node = value;
-                const type = value === null ? "null" : typeof value;
                 assertError(Object.use, [root, "node.leaf", "replacement"],
-                    `Unsupported object node: node (${type})`);
+                    "Unsupported object node: node");
                 Assert.assertSame(value, root.node);
             }
         }});
@@ -631,15 +628,15 @@
                 "Missing argument: root");
             for (const root of ["objectTreeConst", false, 1, () => {}, Symbol("root")])
                 assertError(Object.use, [root, "child", 42],
-                    `Invalid object root: ${typeof root}`);
+                    "Invalid object root");
             assertError(Object.use, [null, "child", 42],
-                "Unsupported object node: <root> (null)");
+                "Unsupported object node: <root>");
             const root = {};
             assertError(Object.use, [root, undefined, 42],
                 "Missing argument: path");
             for (const path of [null, false, 1, {}, [], () => {}, Symbol("path")])
                 assertError(Object.use, [root, path, 42],
-                    `Invalid object path: ${typeof path}`);
+                    "Invalid object path");
             for (const path of ["", "a.b..c", "a[0].bad..child"])
                 assertError(Object.use, [root, path, 42],
                     `Invalid object path: ${path}`, SyntaxError);
@@ -718,7 +715,7 @@
                 set() {}
             });
             assertError(Object.use, [root, "node.leaf", 42],
-                "Unsupported object node: node (undefined)");
+                "Unsupported object node: node");
         }});
 
         Test.create({test() {

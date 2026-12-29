@@ -54,7 +54,7 @@
         new Map([...map.entries()].sort()).forEach((value, key) => {
             try {
                 if (!key.split(".").every(part => PATTERN_IDENTIFIER.test(part)))
-                    throw new Error("Invalid message key: " + key);
+                    throw new Error(`Invalid message key${key ? ": " + key : ""}`);
                 Object.use(window, "messages." + key).toString = () => messages[key];
             } catch (error) {
                 console.warn(error);

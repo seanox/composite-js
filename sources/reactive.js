@@ -45,14 +45,14 @@
     compliant(null, window.Reactive = (object) => {
         if (object == null
                 || typeof object !== "object")
-            throw new TypeError("Invalid object type");
+            throw new TypeError("Invalid object");
         return _reactive(object);
     });
 
     let _selector = null;
     Composer.listen(Composer.EVENT_RENDER_START, (event, selector) =>
         _selector = selector);
-    Composer.listen(Composer.EVENT_RENDER_NODE, (event, selector) =>
+    Composer.listen(Composer.EVENT_RENDER_NEXT, (event, selector) =>
         _selector = selector);
     Composer.listen(Composer.EVENT_RENDER_END, (event, selector) =>
         _selector = null);

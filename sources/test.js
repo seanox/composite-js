@@ -54,7 +54,7 @@
          */
         activate() {
             _test_activate();
-            Test.fire(EVENT_ACTIVE)
+            Test.emit(EVENT_ACTIVE);
         }
     });
 
@@ -62,6 +62,8 @@
 
         const _composer_emit = Composer.emit;
         Composer.emit = function(event, ...variants) {
+            if (event != null && typeof event !== "string")
+                throw new TypeError("Invalid event");
             const type = (event || "").trim();
             if (type) {
                 const customEvent = new CustomEvent(type);
@@ -101,24 +103,27 @@
              * Registers a callback function for test events.
              * @param {string} event see Test.EVENT_***
              * @param {function} callback callback function
-             * @throws {Error} An error occurs in the following cases:
-             *     - event is not valid or is not supported
-             *     - callback function is not implemented correctly
-             *       or does not exist
+             * @throws {TypeError} If event or callback has an invalid type
+             * @throws {Error} If the event name is invalid
              */
             listen(event, callback) {
                 
-                if (typeof event !== "string"
-                        || typeof callback !== "function")
-                    throw new TypeError("Invalid data type");
-                if (!event.match(PATTERN_EVENT))
+                if (typeof event !== "string")
+                    throw new TypeError("Invalid event");
+                if (!event.trim()
+                        || !event.match(PATTERN_EVENT))
                     throw new Error("Invalid event");
-                
+                if (typeof callback !== "function")
+                    throw new TypeError("Invalid callback");
+
                 event = event.toLowerCase();
                 if (!_listeners.has(event)
                         && !Array.isArray(_listeners.get(event)))
                     _listeners.set(event, []);
                 _listeners.get(event).push(callback);
+
+                if (event === EVENT_ACTIVE.toLowerCase())
+                    _listeners_callback_invoke(() => callback(EVENT_ACTIVE, undefined));
             },
             
             /**
@@ -126,11 +131,15 @@
              * captured and delivered synchronously, including nested events.
              * Listener errors are reported asynchronously. If the script is in
              * a frame, the parent object is triggered after the current object.
-             * @param {string} event  see Test.EVENT_***
+             * @param {string|null} [event] see Test.EVENT_***
              * @param {Object} status metadata object with information about the
              *     test execution
+             * @throws {TypeError} If event is not a string, null or undefined
              */
             emit(event, status) {
+
+                if (event != null && typeof event !== "string")
+                    throw new TypeError("Invalid event");
                 event = (event || "").trim();
                 if (!event)
                     return;
@@ -165,19 +174,15 @@
                 const forward = context && context.emit;
                 if (typeof forward === "function")
                     callbacks.push(() => forward.call(context, event, status));
-                for (const callback of callbacks)
-                    try {callback();
-                    } catch (error) {
-                        Composer.asynchronous(() => {throw error;});
-                    }
+                callbacks.forEach(_listeners_callback_invoke);
             },
             
             /**
              * Creates and registers a test task. A test task is a function or
-             * object with the required meta information for performing and a
-             * test method to be executed.
+             * object with the required metadata for performing and a test
+             * method to be executed.
              * 
-             *     structure of meta: {name:..., test:..., timeout:..., expected:..., ignore:...}
+             *     structure of metadata: {name:..., test:..., timeout:..., expected:..., ignore:...}
              *     
              * name        optional name of the test task
              * test        an implemented method to be executed as a test
@@ -190,31 +195,37 @@
              *             An error constructor/function or a RegExp is expected
              *             as value.
              * ignore      true, if the test is to be ignored
+             *             Boolean, null or undefined
              *
-             * @param {Object} meta
+             * @param {Object} metadata
+             * @throws {TypeError} If metadata or the used ignore option has an
+             *     invalid type
              *
              * Details are described in the documentation:
              * https://seanox.github.io/composite-js/manuals/test.html#task
              */
-            create(meta) {
+            create(metadata) {
                 
-                if (meta == null
-                        || typeof meta !== "object")
-                    throw new TypeError("Invalid object type");
+                if (metadata == null
+                        || typeof metadata !== "object")
+                    throw new TypeError("Invalid metadata");
 
-                if (typeof meta.test !== "function")
+                if (typeof metadata.test !== "function")
                     return;
+                if (metadata.ignore !== undefined) {
+                    const ignore = metadata.ignore;
+                    if (ignore != null && typeof ignore !== "boolean")
+                        throw new TypeError("Invalid ignore");
+                    if (ignore === true)
+                        return;
+                }
                 
-                if (meta.ignore !== undefined
-                        && meta.ignore === true)
-                    return;
-                
-                if (_stack.has(meta))
+                if (_stack.has(metadata))
                     return;
 
-                _stack.add(meta);
+                _stack.add(metadata);
                 const stack = Array.from(_stack);
-                Object.defineProperty(meta, "serial", {
+                Object.defineProperty(metadata, "serial", {
                     value: Math.max(stack.length, stack.length > 1 ? stack[stack.length -2].serial +1 : 1)
                 });       
             },
@@ -226,9 +237,10 @@
              * changed when the test are running. Only with the next start can
              * new parameters be passed as metadata objects.
              *
-             *     structure of meta: {auto:..., output:..., monitor:...}
+             *     structure of metadata: {auto:..., output:..., monitor:...}
              *
              * auto       true, the start is triggered when the page is loaded
+             *            Boolean, null or undefined
              *            If the page is already loaded, the parameter auto is
              *            ignored and the start is executed immediately.
              * output     object for outputting messages and errors, with the
@@ -242,23 +254,30 @@
              *            If not specified, the internal monitor is used with a
              *            simple console output.
              *
-             * @param {Object} [meta]
+             * @param {Object} [metadata]
+             * @throws {TypeError} If auto has an invalid type while it is used
              *
              * Details are described in the documentation:
              * https://seanox.github.io/composite-js/manuals/test.html#configuration
              */
-            start(meta) {
+            start(metadata) {
                 
                 if (_worker !== undefined)
                     return;
 
-                if (meta && meta.auto
+                const auto = metadata && metadata.auto;
+                if (metadata && auto != null && typeof auto !== "boolean"
+                        && (document.readyState === "loading"
+                            || document.readyState === "interactive"))
+                    throw new TypeError("Invalid auto");
+
+                if (auto
                         && (document.readyState === "loading"
                             || document.readyState === "interactive")) {
                     if (!_autostart) {
                         _autostart = true;
                         window.addEventListener("load", () =>
-                            Test.start(meta));
+                            Test.start(metadata));
                     }
                     return;
                 }
@@ -270,14 +289,14 @@
                     paused: false,
                     interrupted: false,
                     started: false,
-                    output: (meta && meta.output) || console,
+                    output: (metadata && metadata.output) || console,
                     queue: {timing:Date.now(), stack:Array.from(_stack), size:_stack.size, lock:false, progress:0, faults:0}
                 };
                 worker.queue.size = worker.queue.stack.length;
                 _worker = worker;
 
                 // Monitoring of test processing
-                worker.monitor = (meta && meta.monitor) || {
+                worker.monitor = (metadata && metadata.monitor) || {
                     start(status) {
                         worker.output.log(`${Test.TIMESTAMP} Test is started`
                                 + `, ${_monitor_format_count(status.queue.size, "task")} in the queue`);
@@ -331,12 +350,12 @@
 
                         task.started = true;
                         task.timing = Date.now();
-                        task.timeout = (Number(task.meta.timeout) || 0) > 0
-                                ? task.timing +Number(task.meta.timeout)
+                        task.timeout = (Number(task.metadata.timeout) || 0) > 0
+                                ? task.timing +Number(task.metadata.timeout)
                                 : false;
 
                         let result;
-                        try {result = task.meta.test();
+                        try {result = task.metadata.test();
                         } catch (error) {
                             _task_complete(worker, task, true, error);
                             return;
@@ -361,7 +380,7 @@
 
                     const duration = Date.now() -task.timing;
                     _task_complete(worker, task, true,
-                        new Error(`Timeout occurred, expected ${task.meta.timeout} ms but was ${duration} ms`), true);
+                        new Error(`Timeout occurred, expected ${task.metadata.timeout} ms but was ${duration} ms`), true);
                 }, 25);
 
                 worker.interval = window.setInterval(() => {
@@ -386,10 +405,10 @@
                     if (worker.queue.stack.length > 0) {
                         worker.queue.lock = true;
                         worker.queue.progress++;
-                        const taskMeta = worker.queue.stack.shift();
+                        const metadata = worker.queue.stack.shift();
                         worker.task = {
-                            title: "#" +taskMeta.serial,
-                            meta: taskMeta,
+                            title: "#" + metadata.serial,
+                            metadata: metadata,
                             running: true,
                             timing: Date.now(),
                             timeout: false,
@@ -399,9 +418,9 @@
                             scheduled: false,
                             completed: false
                         };
-                        if (typeof taskMeta.name === "string"
-                                && taskMeta.name.trim().length > 0)
-                            worker.task.title += " " +taskMeta.name.replace(/[\x00-\x20]+/g, " ").trim();
+                        if (typeof metadata.name === "string"
+                                && metadata.name.trim().length > 0)
+                            worker.task.title += " " + metadata.name.replace(/[\x00-\x20]+/g, " ").trim();
                         Test.emit(EVENT_PERFORM, _worker_status_create(worker));
                         _task_schedule(worker.task);
                         return;
@@ -480,7 +499,7 @@
              *     structure of details: {task:..., queue:...}
              *     
              * task.title      title of the test task    
-             * task.meta       meta information about the test itself name,
+             * task.metadata   metadata about the test itself name,
              *                 test, timeout, expected, serial
              * task.running    indicator when the test task is in progress
              * task.timing     start time from the test task in milliseconds
@@ -525,7 +544,7 @@
             const status = {};
             if (worker && typeof worker.task === "object") {
                 status.task = {};
-                ["title", "meta", "running", "timing", "timeout", "duration", "error"]
+                ["title", "metadata", "running", "timing", "timeout", "duration", "error"]
                     .forEach(name => Object.defineProperty(status.task, name, {
                         value: worker.task[name],
                         enumerable: true
@@ -610,10 +629,10 @@
             if (timedOut)
                 task.error = _error_normalize(value);
             else if (thrown) {
-                if (!task.meta.expected
-                        || !_error_matches_expected(task.meta.expected, value))
+                if (!task.metadata.expected
+                        || !_error_matches_expected(task.metadata.expected, value))
                     task.error = _error_normalize(value);
-            } else if (task.meta.expected)
+            } else if (task.metadata.expected)
                 task.error = new Error("Assert error expected failed");
 
             if (!task.error
@@ -628,13 +647,20 @@
         };
 
         const _task_timeout_error = task =>
-            new Error(`Timeout occurred, expected ${task.meta.timeout} ms but was ${task.duration} ms`);
+            new Error(`Timeout occurred, expected ${task.metadata.timeout} ms but was ${task.duration} ms`);
 
         /** Backlog of created/registered test tasks */
         const _stack = new Set();
 
         /** Map with events and their registered listeners */
         const _listeners = new Map();
+
+        const _listeners_callback_invoke = callback => {
+            try {callback();
+            } catch (error) {
+                Composer.asynchronous(() => {throw error;});
+            }
+        };
 
         /** Currently running worker instance */
         let _worker;
@@ -660,7 +686,7 @@
              */
             console.listen = function(callback) {
                 if (typeof callback !== "function")
-                    throw new TypeError("Invalid data type");
+                    throw new TypeError("Invalid callback");
                 _console_listeners.add(callback);
             };
 
@@ -724,9 +750,9 @@
 
             if (value != null
                     && typeof value !== "string")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid value");
             if (typeof clear !== "boolean")
-                throw new TypeError("Invalid data type");
+                throw new TypeError("Invalid clear");
 
             this.focus();
             if (clear !== false)
@@ -784,12 +810,12 @@
          */
         compliant("Element.prototype.dispatch");
         compliant(null, Element.prototype.dispatch = function(event, bubbles = false, cancel = true) {
-
-            if (typeof event !== "string"
-                    || typeof bubbles !== "boolean"
-                    || typeof cancel !== "boolean")
-                throw new TypeError("Invalid data type");
-
+            if (typeof event !== "string")
+                throw new TypeError("Invalid event");
+            if (typeof bubbles !== "boolean")
+                throw new TypeError("Invalid bubbles");
+            if (typeof cancel !== "boolean")
+                throw new TypeError("Invalid cancel");
             this.dispatchEvent(new Event(event, {bubbles:bubbles, cancelable:cancel}));
         });
 
@@ -812,7 +838,7 @@
             create(parameters, size) {
 
                 if (typeof size !== "number")
-                    throw new TypeError("Invalid data type");
+                    throw new TypeError("Invalid size");
 
                 const assert = {message:null, values:[], error(...variants) {
                     variants.forEach((parameter, index, array) => {
@@ -1068,6 +1094,4 @@
         });
     }
 })();
-
-// TODO: Test + Doku EVENT_ACTIVE
-// TODO: Doku output/forward
+// TODO: emit vereinheitlichen (test/composer) Verhalten/Fehler-Handling/Logging

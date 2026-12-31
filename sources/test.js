@@ -64,13 +64,13 @@
         Composer.emit = function(event, ...variants) {
             if (event != null && typeof event !== "string")
                 throw new TypeError("Invalid event");
-            const type = (event || "").trim();
-            if (type) {
-                const customEvent = new CustomEvent(type);
-                customEvent[type] = variants.length > 1 ? variants : variants[0];
-                window.dispatchEvent(customEvent);
-            }
-            return _composer_emit.call(this, event, ...variants);
+            event = (event || "").trim();
+            if (!event)
+                return;
+            const customEvent = new CustomEvent(event);
+            customEvent[event] = variants.length > 1 ? variants : variants[0];
+            window.dispatchEvent(customEvent);
+            _composer_emit.call(this, event, ...variants);
         };
 
         window["Test"] = {
@@ -123,14 +123,12 @@
                 _listeners.get(event).push(callback);
 
                 if (event === EVENT_ACTIVE.toLowerCase())
-                    _listeners_callback_invoke(() => callback(EVENT_ACTIVE, undefined));
+                    _listeners_callback_invoke(() =>
+                        callback(EVENT_ACTIVE, undefined));
             },
             
             /**
-             * Emits an event. All callback functions for this event are
-             * captured and delivered synchronously, including nested events.
-             * Listener errors are reported asynchronously. If the script is in
-             * a frame, the parent object is triggered after the current object.
+             * Emits an event synchronously in the current window.
              * @param {string|null} [event] see Test.EVENT_***
              * @param {Object} status metadata object with information about the
              *     test execution
@@ -170,10 +168,6 @@
                     callbacks.push(...listeners.map(callback =>
                         () => callback(event, status)));
 
-                const context = _frame_parent_lookup("Test");
-                const forward = context && context.emit;
-                if (typeof forward === "function")
-                    callbacks.push(() => forward.call(context, event, status));
                 callbacks.forEach(_listeners_callback_invoke);
             },
             
@@ -271,8 +265,7 @@
                             || document.readyState === "interactive"))
                     throw new TypeError("Invalid auto");
 
-                if (auto
-                        && (document.readyState === "loading"
+                if (auto && (document.readyState === "loading"
                             || document.readyState === "interactive")) {
                     if (!_autostart) {
                         _autostart = true;
@@ -334,7 +327,7 @@
                 };
 
                 const _task_schedule = task => {
-                    if (!_worker_is_current(worker)
+                    if (!_worker_is_active(worker)
                             || worker.paused
                             || task.started
                             || task.scheduled)
@@ -343,7 +336,7 @@
                     task.scheduled = true;
                     Composer.asynchronous(() => {
                         task.scheduled = false;
-                        if (!_worker_is_current(worker)
+                        if (!_worker_is_active(worker)
                                 || worker.paused
                                 || task.started)
                             return;
@@ -367,7 +360,7 @@
                 };
 
                 worker.timeout = window.setInterval(() => {
-                    if (!_worker_is_current(worker))
+                    if (!_worker_is_active(worker))
                         return;
 
                     const task = worker.task;
@@ -384,14 +377,14 @@
                 }, 25);
 
                 worker.interval = window.setInterval(() => {
-                    if (!_worker_is_current(worker)
+                    if (!_worker_is_active(worker)
                             || worker.paused)
                         return;
 
                     if (!worker.started) {
                         worker.started = true;
                         Test.emit(EVENT_START, _worker_status_create(worker));
-                        if (!_worker_is_current(worker)
+                        if (!_worker_is_active(worker)
                                 || worker.paused)
                             return;
                     }
@@ -527,17 +520,7 @@
             }
         };
 
-        const _frame_parent_lookup = name => {
-            if (!parent || parent === window)
-                return;
-            try {return parent[name];
-            } catch (error) {
-                if (error.name !== "SecurityError")
-                    throw error;
-            }
-        };
-
-        const _worker_is_current = worker =>
+        const _worker_is_active = worker =>
             _worker === worker && !worker.interrupted;
 
         const _worker_status_create = worker => {
@@ -578,47 +561,32 @@
         };
 
         const _error_normalize = value => {
-            try {
-                if (value instanceof Error) {
-                    if (String(value.message || "").trim())
-                        return value;
-                }
-            } catch (error) {
-            }
-
             let message;
             if (value != null
                     && (typeof value === "object" || typeof value === "function"))
                 try {
-                    if (value.message != null)
-                        message = String(value.message).trim();
+                    const detail = value.message;
+                    message = detail == null ? "" : String(detail).trim();
+                    if (detail && message && value instanceof Error)
+                        return value;
                 } catch (error) {
                 }
-            if (!message) {
-                message = _error_text(value).trim();
-                if (!message)
-                    message = "failed";
-            }
-            return new Error(message);
+            return new Error(message || _error_text(value).trim() || "failed");
         };
 
         const _error_matches_expected = (expected, value) => {
-            if (typeof expected === "function")
-                try {return value instanceof expected;
-                } catch (error) {
-                    return false;
-                }
             try {
-                if (expected instanceof RegExp)
-                    return _error_text(value).match(expected) !== null;
+                if (typeof expected === "function")
+                    return value instanceof expected;
+                return expected instanceof RegExp
+                    && _error_text(value).match(expected) !== null;
             } catch (error) {
                 return false;
             }
-            return false;
         };
 
         const _task_complete = (worker, task, thrown = false, value = undefined, timedOut = false) => {
-            if (!_worker_is_current(worker)
+            if (!_worker_is_active(worker)
                     || worker.task !== task
                     || task.completed)
                 return;
@@ -678,7 +646,6 @@
 
             const _console_listeners = new Set();
             const _console_error = console.error;
-            const _console_forward = Symbol.for("_console_forward");
 
             /**
              * Registers a callback function for console output.
@@ -690,51 +657,18 @@
                 _console_listeners.add(callback);
             };
 
-            /**
-             * Notifies listeners of a console event. For local console calls,
-             * the native method runs first. Forwarded events are not logged
-             * again.
-             * @param {string} event
-             * @param {function|null} callback
-             * @param {Array} variants
-             */
-            const _console_event_callback = function(event, callback, variants) {
-
-                if (typeof callback === "function")
-                    callback.call(console, ...variants);
-
-                const callbacks = Array.from(_console_listeners, callback =>
-                    () => callback(event, ...variants));
-                const context = _frame_parent_lookup("Test");
-                const receive = context && context[_console_forward];
-                if (typeof receive === "function")
-                    callbacks.push(() => receive(event, variants));
-                for (const callback of callbacks)
-                    try {callback();
-                    } catch (error) {
-                        _console_error.call(console, error);
-                    }
-            };
-
-            // Frames share the symbol so receivers can deliver events without
-            // logging again.
-            const _console_event_forward = (event, variants) =>
-                _console_event_callback(event, null, variants);
-            Object.defineProperty(Test, _console_forward, {value:_console_event_forward});
-
             _console_events.forEach(event => {
                 const callback = console[event];
                 if (typeof callback !== "function")
                     return;
                 console[event] = function(...variants) {
-                    _console_event_callback(event, callback, variants);
+                    callback.call(console, ...variants);
+                    for (const listener of Array.from(_console_listeners))
+                        try {listener(event, ...variants);
+                        } catch (error) {
+                            _console_error.call(console, error);
+                        }
                 };
-            });
-
-            // In case of an error, it is forwarded to the console.
-            window.addEventListener("error", (event) => {
-                if (parent && parent !== window)
-                    _console_event_forward("error", [event.message]);
             });
         })();
 

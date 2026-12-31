@@ -112,17 +112,27 @@
 
     /**
      * Invokes a callback synchronously, or returns a non-function unchanged.
-     * Callback errors yield undefined; promise rejections are not handled.
+     * Optionally, a fallback can be supplied. If the callback throws and no
+     * fallback is supplied, returns undefined. A fallback function receives the
+     * thrown value and runs with window as this. Returned promises are passed
+     * through unchanged. A rejected promise does not trigger the fallback.
      * @param {*} invocation Value or callback invoked with window as this
-     * @returns {*} Original value, callback result,
-     *     or undefined on callback error
+     * @param {*} [fallback] Value returned on error, or callback invoked with
+     *     the error and window as this
+     * @returns {*} Original value, invocation result, fallback value, or
+     *     fallback callback result
+     * @throws {*} The value thrown synchronously by the fallback
      */
-    const _attempt = (invocation) => {
+    const _attempt = (invocation, fallback) => {
         if (typeof invocation !== "function")
-            return invocation
+            return invocation;
         try {return invocation.call(window);
         } catch (error) {
-            return undefined;
+            if (typeof fallback === "undefined")
+                return undefined;
+            if (typeof fallback === "function")
+                return fallback.call(window, error);
+            return fallback;
         }
     };
 

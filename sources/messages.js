@@ -57,7 +57,7 @@
                     throw new Error(`Invalid message key${key ? ": " + key : ""}`);
                 Object.use(window, "messages." + key).toString = () => messages[key];
             } catch (error) {
-                console.warn(error);
+                Composer.emit(Composer.EVENT_WARNING, error);
                 return;
             }
             Object.defineProperty(Messages, key, {

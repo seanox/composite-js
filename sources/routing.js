@@ -447,7 +447,7 @@
         if (element instanceof Element
                 && element.hasAttribute("route")
                 && element.getAttribute("route") !== "")
-            Composer.emit(Composer.EVENT_WARNING, "Ignore value for attribute route");
+            console.warn("Ignore value for attribute route");
 
         if (_routing_active === undefined) {
             // Activates routing during initial rendering when BODY has
@@ -456,7 +456,7 @@
             _routing_active = document.body.hasAttribute("route");
             if (document.body.hasAttribute("route")
                     && document.body.getAttribute("route") !== "")
-                Composer.emit(Composer.EVENT_WARNING, "Ignore value for attribute route");
+                console.warn("Ignore value for attribute route");
 
             if (!_routing_active)
                 return;

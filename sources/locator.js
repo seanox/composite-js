@@ -82,10 +82,8 @@
                 {locator: [String, URL]},
                 {target: [String], locator: [String, URL]}
             ]);
-            const hasTarget = target !== undefined;
-            if (hasTarget) {
+            if (target !== undefined)
                 target = target.trim().toLowerCase();
-            }
             let source = value;
             if (value instanceof URL) {
                 source = value.href;
@@ -105,7 +103,7 @@
             const schema = match && match[1].toLowerCase();
             if (![SCHEMA_XML, SCHEMA_XSLT, SCHEMA_RAW].includes(schema))
                 throw new Error(`Unsupported schema: ${source}`);
-            if (hasTarget
+            if (target !== undefined
                     && schema !== target)
                 throw new Error(target
                     ? `Invalid ${target} locator: ${source}` : "Invalid target");
